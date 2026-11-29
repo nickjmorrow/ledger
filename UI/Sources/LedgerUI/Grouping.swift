@@ -20,6 +20,9 @@ public enum IssueGrouping {
         }
     }
 
+    /// The issues set for today, in the order the list shows them.
+    public static func today(_ issues: [Issue]) -> [Issue] { sorted(issues.filter { $0.status == .today }, closed: false) }
+
     /// Open: priority (urgent first, none last), then the stored order, then newest. Closed: most recently finished first.
     public static func sorted(_ issues: [Issue], closed: Bool) -> [Issue] {
         issues.sorted { a, b in

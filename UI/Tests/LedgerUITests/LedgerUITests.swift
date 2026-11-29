@@ -34,6 +34,11 @@ func label(_ id: String, _ name: String) -> Label { make(["id": id, "name": name
         #expect(IssueGrouping.group([], keepEmpty: true).count == 6)
     }
 
+    @Test func todayIsOnlyTodayIssuesInListOrder() {
+        let t = IssueGrouping.today([issue("later", .todo, priority: 1), issue("low", .today, priority: 4), issue("urgent", .today, priority: 1), issue("finished", .done)])
+        #expect(t.map(\.title) == ["urgent", "low"])
+    }
+
     @Test func openIssuesSortByPriorityThenOrderThenNewest() {
         let s = IssueGrouping.sorted([issue("none", priority: 0, order: -5), issue("low", priority: 4, order: 3), issue("urgent", priority: 1, order: 9),
                                       issue("med-b", priority: 3, order: 2, number: 1), issue("med-a", priority: 3, order: 1)], closed: false)

@@ -62,10 +62,35 @@ targets:
         ENABLE_HARDENED_RUNTIME: NO
         SWIFT_STRICT_CONCURRENCY: minimal
         SWIFT_VERSION: "5.0"
+  LedgerWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Ledger
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/LedgerWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.nicholai.ledger]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nicholai.ledger.ios.widgets
+        DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
+        PRODUCT_NAME: LedgerWidgets
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Ledger
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_STRICT_CONCURRENCY: minimal
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
   LedgeriOS:
     type: application
     platform: iOS
-    sources: [iOS]
+    sources: [iOS, Shared]
     info:
       path: iOS/Info.plist
       properties:
@@ -76,6 +101,11 @@ targets:
         LedgerHubHost: $(LEDGER_HUB_HOST)
     dependencies:
       - package: LedgerUI
+      - target: LedgerWidgets
+    entitlements:
+      path: iOS/Ledger.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.nicholai.ledger]
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
