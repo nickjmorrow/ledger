@@ -1,6 +1,6 @@
-import LedgerCore
 import Foundation
 import GRDB
+import LedgerCore
 
 enum SQLValue: Codable, Equatable {
     case null, int(Int64), double(Double), text(String)

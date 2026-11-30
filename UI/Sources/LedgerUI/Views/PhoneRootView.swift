@@ -34,7 +34,7 @@ public struct PhoneRootView: View {
         .preferredColorScheme(.dark).tint(Theme.accent)
         .onAppear { model.start() }
         .onChange(of: phase) { _, p in if p == .active { model.start() } else { model.stop() } }
-        .environment(\.openSettings, { settings = true })
+        .environment(\.openSettings) { settings = true }
         .onChange(of: tab) { _, t in model.go([Scope.inbox, .cycle(nil), .all][t]) }
     }
 

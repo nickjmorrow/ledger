@@ -1,6 +1,6 @@
 import ArgumentParser
-import LedgerCore
 import Foundation
+import LedgerCore
 
 struct LedgerCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(

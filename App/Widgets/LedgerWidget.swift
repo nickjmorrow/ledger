@@ -7,9 +7,9 @@ struct Entry: TimelineEntry {
 }
 
 struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> Entry { Entry(date: Date(), snapshot: .placeholder) }
+    func placeholder(in _: Context) -> Entry { Entry(date: Date(), snapshot: .placeholder) }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: Date(), snapshot: context.isPreview ? .placeholder : TodaySnapshot.read())) }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+    func getTimeline(in _: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         // The app asks for a reload whenever today's issues change, so one entry is enough.
         completion(Timeline(entries: [Entry(date: Date(), snapshot: TodaySnapshot.read())], policy: .never))
     }

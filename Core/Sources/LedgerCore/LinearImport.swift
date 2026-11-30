@@ -75,7 +75,7 @@ extension Ledger {
                 if !overwrite, try Bool.fetchOne(db, sql: "SELECT 1 FROM issues WHERE id = ?", arguments: [id]) ?? false { report.skipped += 1; continue }
                 guard let number = Int(i.id.split(separator: "-").last ?? "") else { throw LedgerError.invalid("odd issue id \(i.id)") }
                 let created = parse(i.createdAt)
-                let status: Status = Status(rawValue: i.status.lowercased()) ?? (i.completedAt != nil ? .done : i.canceledAt != nil ? .canceled : .inbox)
+                let status = Status(rawValue: i.status.lowercased()) ?? (i.completedAt != nil ? .done : i.canceledAt != nil ? .canceled : .inbox)
                 let labels = i.labels.compactMap { labelIds[$0] }
                 try put(.issues, id: id, [
                     "number": .int(Int64(number)), "title": .text(i.title), "description": .text(i.description ?? ""),

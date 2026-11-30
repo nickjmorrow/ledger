@@ -160,7 +160,7 @@ public final class SyncHub: Sendable {
     }
 
     /// Takes a device's rows. A row that loses to what the hub has is dropped; the device gets the winner on its next pull.
-    public func push(device: String, rows: [SyncRow]) throws {
+    public func push(device _: String, rows: [SyncRow]) throws {
         try ledger.db.write { db in
             try sequenceLocal(db)
             var head = try Self.head(db)

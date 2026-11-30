@@ -1,6 +1,6 @@
 import Foundation
-import Testing
 import LedgerCore
+import Testing
 @testable import ledger
 
 private func tempDB() -> String { NSTemporaryDirectory() + "ledger-test-\(UUID().uuidString)/ledger.sqlite" }

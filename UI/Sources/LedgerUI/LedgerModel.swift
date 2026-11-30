@@ -1,6 +1,6 @@
 import Foundation
-import LedgerCore
 import GRDB
+import LedgerCore
 import Observation
 
 public enum Scope: Hashable, Sendable {

@@ -245,8 +245,8 @@ func label(_ id: String, _ name: String) -> Label { make(["id": id, "name": name
 }
 
 struct FailingTransport: SyncTransport {
-    func pull(since: Int64) async throws -> [SyncRow] { throw SyncHTTPError.status(401, "unauthorized") }
-    func push(device: String, rows: [SyncRow]) async throws { throw SyncHTTPError.status(401, "unauthorized") }
+    func pull(since _: Int64) async throws -> [SyncRow] { throw SyncHTTPError.status(401, "unauthorized") }
+    func push(device _: String, rows _: [SyncRow]) async throws { throw SyncHTTPError.status(401, "unauthorized") }
 }
 
 @MainActor @Suite struct ModelTests {

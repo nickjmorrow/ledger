@@ -1,6 +1,6 @@
 import ArgumentParser
-import LedgerCore
 import Foundation
+import LedgerCore
 
 /// Where and as whom this install syncs. It holds a token, so it lives in its own file (mode 600) next to the database.
 /// Keys: url, token, hostHeader.

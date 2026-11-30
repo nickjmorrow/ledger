@@ -28,7 +28,7 @@ extension LedgerModel {
                 PickerOption(id: s.rawValue, title: s.title, symbol: s.symbol, tint: s.tint, selected: i.status == s, hint: "\(n + 1)") { self.setStatus(i, s) }
             }
         case .priority:
-            return ([1, 2, 3, 4, 0]).map { p in
+            return [1, 2, 3, 4, 0].map { p in
                 let pr = Priority(rawValue: p)!
                 return PickerOption(id: "p\(p)", title: pr.title, symbol: pr.symbol, level: pr.level, tint: pr.tint, selected: i.priority == p, hint: "\(p)") { self.setPriority(i, p) }
             }
