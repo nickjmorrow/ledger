@@ -123,7 +123,7 @@ private func run(_ args: String..., db: String, device: String = "dev1") async -
         for (args, expected) in cases {
             let r = await Runner.run(args + ["--db", db, "--device", "d"])
             #expect(r.code == 1 && r.out.isEmpty, Comment(rawValue: "\(args)"))
-            #expect(try json(r.err)["error"] as? String != nil)
+            #expect(try json(r.err)["error"] is String)
             #expect(r.err.contains(expected), Comment(rawValue: "\(args): \(r.err)"))
         }
         let ledger = try open(db, device: "d")
