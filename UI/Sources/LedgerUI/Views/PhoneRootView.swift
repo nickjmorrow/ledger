@@ -1,5 +1,6 @@
 #if os(iOS)
 import LedgerCore
+import SharedUI
 import SwiftUI
 
 public struct PhoneRootView: View {
@@ -31,7 +32,7 @@ public struct PhoneRootView: View {
         .alert("Something went wrong", isPresented: Binding { model.error != nil } set: { if !$0 { model.error = nil } }) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
-        .preferredColorScheme(.dark).tint(Theme.accent)
+        .sharedTheme(.ledger)   // dark and the gold tint as before; screens moved to SharedUI read it
         .onAppear { model.start() }
         .onChange(of: phase) { _, p in if p == .active { model.start() } else { model.stop() } }
         .environment(\.openSettings) { settings = true }

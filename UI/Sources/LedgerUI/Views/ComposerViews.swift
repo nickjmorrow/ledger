@@ -169,43 +169,6 @@ struct ProjectEditor: View {
     }
 }
 
-/// The Projects page: every project with its open and total issues; tapping one lists its issues.
-struct ProjectsView: View {
-    @Environment(LedgerModel.self) private var model
-    @State private var editing: Project?
-    @State private var creating = false
-
-    var body: some View {
-        List {
-            ForEach(model.projects) { p in
-                let c = model.projectCounts(p.id)
-                Button { model.go(.project(p.id)) } label: {
-                    HStack(spacing: 10) {
-                        Circle().fill(Color(hexString: p.color)).frame(width: 10, height: 10)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name).foregroundStyle(Theme.text)
-                            if !p.description.isEmpty { Text(p.description).font(.caption).foregroundStyle(Theme.dim).lineLimit(1) }
-                        }
-                        Spacer()
-                        if p.status != "active" { Text(p.status.capitalized).font(.caption).foregroundStyle(Theme.faint) }
-                        Text("\(c.open) open / \(c.total)").font(Theme.mono()).foregroundStyle(Theme.dim)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .contextMenu { Button("Edit") { editing = p }; Button("Delete", role: .destructive) { model.deleteProject(p.id) } }
-                .swipeActions { Button("Edit") { editing = p }.tint(Theme.blue) }
-                .listRowBackground(Theme.background)
-            }
-            if model.projects.isEmpty { EmptyState(text: "No projects yet").listRowBackground(Theme.background) }
-        }
-        .listStyle(.plain).scrollContentBackground(.hidden).background(Theme.background)
-        .toolbar { ToolbarItem { Button { creating = true } label: { Image(systemName: "plus") } } }
-        .sheet(isPresented: $creating) { ProjectEditor(project: nil) }
-        .sheet(item: $editing) { ProjectEditor(project: $0) }
-    }
-}
-
 public struct SettingsView: View {
     @Environment(LedgerModel.self) private var model
     @State private var url = ""

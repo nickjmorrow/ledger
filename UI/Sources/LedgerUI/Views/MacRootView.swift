@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import LedgerCore
+import SharedUI
 import SwiftUI
 
 public struct MacRootView: View {
@@ -31,8 +32,7 @@ public struct MacRootView: View {
         .alert("Something went wrong", isPresented: Binding { model.error != nil } set: { if !$0 { model.error = nil } }) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
-        .preferredColorScheme(.dark).tint(Theme.accent)
-        .background(Theme.background)
+        .sharedTheme(.ledger)   // dark, gold tint and the graphite ground, as before; screens moved to SharedUI read it
         .toolbar(removing: .title)
         .toolbarBackground(Theme.bar, for: .windowToolbar)
         .onAppear {

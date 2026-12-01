@@ -50,6 +50,9 @@ extension Color {
         let s = hexString.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
         self = UInt32(s, radix: 16).flatMap { s.count == 6 ? Color(hex: $0) : nil } ?? Theme.dim
     }
+
+    /// A color the user picked for a label or project, stored as "#rrggbb". Data, not part of the theme.
+    static func stored(_ hex: String) -> Color { Color(hexString: hex) }
 }
 
 extension Status {

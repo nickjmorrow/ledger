@@ -20,3 +20,26 @@ function_body_length: { warning: 120, error: 100000 }
 cyclomatic_complexity: { warning: 25, error: 100000 }
 function_parameter_count: { warning: 8, error: 100000 }
 type_name: { min_length: 2, max_length: 60 }
+
+# SharedUI's consumer rules (copied from shared-ui/lint/consumer.swiftlint.yml), on the screens already moved to it.
+# Add each migrated screen to `included`.
+custom_rules:
+  shared_ui_color_literal:
+    included: '.*/UI/Sources/LedgerUI/Views/ProjectsView\.swift'
+    name: "Color literal"
+    regex: '\b(Color|UIColor|NSColor)\s*\(\s*(red:|hex|white:|light:|rgb|srgbRed:|\.sRGB|\.displayP3)|#colorLiteral|\.init\(hex'
+    message: "Use a ThemeColor role (ThemeColor.text, .dim, .accent…); add new colors to SharedUI's Themes.swift."
+    match_kinds: [identifier, typeidentifier, argument, keyword, objectliteral]
+    severity: error
+  shared_ui_fixed_font_size:
+    included: '.*/UI/Sources/LedgerUI/Views/ProjectsView\.swift'
+    name: "Fixed font size"
+    regex: '(\.system|Font\.system)\(\s*size:|\.custom\([^)]*size:\s*[0-9.]+\s*\)|systemFont\(ofSize:'
+    message: "Use .textRole(…) (or a Font.TextStyle); a fixed size ignores Dynamic Type. Custom fonts need relativeTo:."
+    severity: error
+  shared_ui_literal_radius:
+    included: '.*/UI/Sources/LedgerUI/Views/ProjectsView\.swift'
+    name: "Literal corner radius"
+    regex: 'cornerRadius:\s*[0-9]'
+    message: "Use a Radius token (Radius.card, .control, .small, .sheet) or Radius.nested(in:padding:)."
+    severity: error
