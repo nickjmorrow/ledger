@@ -21,8 +21,7 @@ struct ProjectsView: View {
                         }
                         Spacer()
                         if p.status != "active" { Text(p.status.capitalized).textRole(.caption).foregroundStyle(ThemeColor.dim) }
-                        // Small monospaced counts are Ledger's own figure style; SharedUI's figure roles start at body size.
-                        Text("\(c.open) open / \(c.total)").font(Theme.mono()).foregroundStyle(ThemeColor.dim)
+                        Text("\(c.open) open / \(c.total)").textRole(.figureSmall).foregroundStyle(ThemeColor.dim)
                     }
                     .contentShape(Rectangle())
                     .accessibilityElement(children: .combine)
