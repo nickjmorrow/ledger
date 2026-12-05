@@ -22,14 +22,14 @@ public struct PhoneRootView: View {
                 Tab("All Issues", systemImage: "list.bullet", value: 2) { page(.all, 2) }
             }
             if paths[tab].isEmpty {
-            Button { model.compose(status: .inbox) } label: {
-                Image(systemName: "plus").textRole(.title, weight: .semibold).foregroundStyle(ThemeColor.onAccent)
-                    .frame(width: 48, height: 48).background(ThemeColor.accent, in: Circle())
-                    .shadow(color: ThemeOverlay.shadowColor, radius: 6, y: 3)
-            }
-            .buttonStyle(.pressable)
-            .padding(.trailing, Space.l).padding(.bottom, 66)
-            .accessibilityLabel("New issue")
+                Button { model.compose(status: .inbox) } label: {
+                    Image(systemName: "plus").textRole(.title, weight: .semibold).foregroundStyle(ThemeColor.onAccent)
+                        .frame(width: 48, height: 48).background(ThemeColor.accent, in: Circle())
+                        .shadow(color: ThemeOverlay.shadowColor, radius: 6, y: 3)
+                }
+                .buttonStyle(.pressable)
+                .padding(.trailing, Space.l).padding(.bottom, 66)
+                .accessibilityLabel("New issue")
             }
         }
         .sheet(isPresented: $model.composing) { QuickAddSheet(status: model.composeStatus).presentationDetents([.height(220), .medium]) }

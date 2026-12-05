@@ -206,25 +206,25 @@ private struct DetailBody: View {
     @ViewBuilder
     private var description: some View {
         if editingNotes || notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                VStack(alignment: .trailing, spacing: Space.s) {
-                    TextEditor(text: $notes)
-                        .scrollContentBackground(.hidden).font(.body.monospaced())
-                        .frame(minHeight: 120)
-                        .padding(Space.s).background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                        .modifier(Autosave(text: notes, original: issue.description) { model.edit(issue.id, ["description": .text($0)]) })
-                        .overlay(alignment: .topLeading) {
-                            if notes.isEmpty { Text("Add a description").foregroundStyle(ThemeColor.dim).padding(Space.m).allowsHitTesting(false) }
-                        }
-                    if editingNotes { Button("Done") { editingNotes = false }.buttonStyle(.secondary).controlSize(.small) }
-                }
-            } else {
-                Button { editingNotes = true } label: {
-                    MarkdownPreview(text: notes).textRole(.secondary).foregroundStyle(ThemeColor.dim)
-                        .frame(maxWidth: .infinity, alignment: .topLeading).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Edits the description")
+            VStack(alignment: .trailing, spacing: Space.s) {
+                TextEditor(text: $notes)
+                    .scrollContentBackground(.hidden).font(.body.monospaced())
+                    .frame(minHeight: 120)
+                    .padding(Space.s).background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                    .modifier(Autosave(text: notes, original: issue.description) { model.edit(issue.id, ["description": .text($0)]) })
+                    .overlay(alignment: .topLeading) {
+                        if notes.isEmpty { Text("Add a description").foregroundStyle(ThemeColor.dim).padding(Space.m).allowsHitTesting(false) }
+                    }
+                if editingNotes { Button("Done") { editingNotes = false }.buttonStyle(.secondary).controlSize(.small) }
             }
+        } else {
+            Button { editingNotes = true } label: {
+                MarkdownPreview(text: notes).textRole(.secondary).foregroundStyle(ThemeColor.dim)
+                    .frame(maxWidth: .infinity, alignment: .topLeading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Edits the description")
+        }
     }
 
     private var subIssues: some View {
