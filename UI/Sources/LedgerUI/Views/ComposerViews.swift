@@ -1,4 +1,5 @@
 import LedgerCore
+import SharedUI
 import SwiftUI
 
 /// What the title's words were read as. Tapping a date, priority or repeat chip switches that reading off, so its words stay in the title.
@@ -8,7 +9,7 @@ private struct ParsedChips: View {
     @Binding var ignored: Set<QuickAdd.Field>
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s) {
             if let p = parsed.priority { chip(Priority(rawValue: p)?.title ?? "", .priority) }
             if let d = parsed.due { chip(Format.due(d), .due) }
             if let r = parsed.recurrence { chip("Every \(r.interval == 1 ? "" : "\(r.interval) ")\(r.every.rawValue)\(r.interval == 1 ? "" : "s")", .repeats) }
@@ -17,10 +18,9 @@ private struct ParsedChips: View {
     }
 
     private func chip(_ s: String, _ field: QuickAdd.Field) -> some View {
-        Button { ignored.insert(field) } label: {
-            Text(s).font(.caption2).padding(.horizontal, 6).padding(.vertical, 1).foregroundStyle(Theme.accent).background(Theme.accent.opacity(0.16), in: Capsule())
-        }
-        .buttonStyle(.plain).help("Keep these words in the title instead")
+        Button { ignored.insert(field) } label: { Chip(s, tone: .accent) }
+            .buttonStyle(.pressable).help("Keep these words in the title instead")
+            .accessibilityHint("Keeps these words in the title instead")
     }
 }
 
@@ -42,19 +42,19 @@ struct NewIssueView: View {
 
     var body: some View {
         let q = QuickAdd.parse(title, labels: model.labels, ignoring: ignored)
-        VStack(alignment: .leading, spacing: 12) {
-            Text("New issue").font(.headline)
-            TextField("Issue title", text: $title).textFieldStyle(.plain).font(.title3)
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text("New issue").textRole(.headline)
+            TextField("Issue title", text: $title).textFieldStyle(.plain).textRole(.title)
                 .focused($focused).onSubmit(save)
             if q.due != nil || q.priority != nil || q.recurrence != nil || !q.labelIds.isEmpty { ParsedChips(parsed: q, ignored: $ignored) }
-            TextField("Add notes (Markdown)", text: $notes, axis: .vertical).textFieldStyle(.plain).lineLimit(3...8).foregroundStyle(Theme.dim)
-            HStack(spacing: 8) {
+            TextField("Add notes (Markdown)", text: $notes, axis: .vertical).textFieldStyle(.plain).lineLimit(3...8).foregroundStyle(ThemeColor.dim)
+            HStack(spacing: Space.s) {
                 Menu {
                     ForEach(Status.allCases, id: \.self) { s in Button { status = s } label: { Text(s.title) } }
-                } label: { HStack(spacing: 4) { StatusGlyph(status: status); Text(status.title) } }
+                } label: { HStack(spacing: Space.xs) { StatusGlyph(status: status); Text(status.title) } }
                 Menu {
                     ForEach([1, 2, 3, 4, 0], id: \.self) { p in Button(Priority(rawValue: p)!.title) { priority = p } }
-                } label: { HStack(spacing: 4) { PriorityGlyph(priority: priority); Text(Priority(rawValue: priority)!.title) } }
+                } label: { HStack(spacing: Space.xs) { PriorityGlyph(priority: priority); Text(Priority(rawValue: priority)!.title) } }
                 Menu {
                     Button("No project") { projectID = nil }
                     ForEach(model.projects) { p in Button(p.name) { projectID = p.id } }
@@ -69,19 +69,19 @@ struct NewIssueView: View {
                     Button("No due date") { due = nil }
                 } label: { Text(due.map { Format.due($0) } ?? "Due") }
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).font(.callout).foregroundStyle(Theme.dim)
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).textRole(.secondary).foregroundStyle(ThemeColor.dim)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Create issue") { save() }.keyboardShortcut(.return, modifiers: .command)
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.secondary(fills: false))
+                Button("Create issue") { save() }.keyboardShortcut(.return, modifiers: .command).buttonStyle(.primary(compact: true))
                     .disabled(q.title.isEmpty && title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
-        .padding(16)
+        .padding(Space.l)
         #if os(macOS)
         .frame(width: 560)
         #endif
-        .background(Theme.bar)
+        .background(ThemeColor.bar)
         .windowTheme()
         .onAppear { focused = true }
     }
@@ -108,18 +108,18 @@ struct QuickAddSheet: View {
 
     var body: some View {
         let q = QuickAdd.parse(title, labels: model.labels, ignoring: ignored)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Text("New issue").font(.headline)
+                Text("New issue").textRole(.headline)
                 Spacer()
-                Button("Add") { add() }.fontWeight(.semibold).disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Add") { add() }.buttonStyle(.primary(compact: true)).disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             TextField("Title   (tomorrow, high priority, #label)", text: $title).focused($focused).onSubmit(add)
-                .textFieldStyle(.plain).font(.title3).submitLabel(.done)
+                .textFieldStyle(.plain).textRole(.title).submitLabel(.done)
             ParsedChips(parsed: q, ignored: $ignored)
             Spacer(minLength: 0)
         }
-        .padding(16).background(Theme.bar)
+        .padding(Space.l).background(ThemeColor.bar)
         .onAppear { focused = true }
     }
 
@@ -135,35 +135,38 @@ struct ProjectEditor: View {
     @Environment(\.dismiss) private var dismiss
     let project: Project?
     @State private var name = ""
-    @State private var color = Theme.swatches[0]
+    @State private var color = StoredColor.swatches[0]
     @State private var notes = ""
     @State private var status = "active"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(project == nil ? "New project" : "Edit project").font(.headline)
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text(project == nil ? "New project" : "Edit project").textRole(.headline)
             TextField("Name", text: $name).textFieldStyle(.roundedBorder)
             TextField("Description", text: $notes, axis: .vertical).textFieldStyle(.roundedBorder).lineLimit(2...5)
             HStack {
-                ForEach(Theme.swatches, id: \.self) { c in
-                    Circle().fill(Color.stored(c)).frame(width: 20, height: 20)
-                        .overlay { if c == color { Circle().stroke(Theme.text, lineWidth: 2).padding(-3) } }
-                        .onTapGesture { color = c }
+                ForEach(Array(StoredColor.swatches.enumerated()), id: \.element) { n, c in
+                    Button { color = c } label: {
+                        Circle().fill(Color.stored(c)).frame(width: 20, height: 20)
+                            .overlay { if c == color { Circle().stroke(ThemeColor.text, lineWidth: 2).padding(-3) } }
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Color \(n + 1)").accessibilityAddTraits(c == color ? .isSelected : [])
                 }
             }
             Picker("Status", selection: $status) { ForEach(["active", "paused", "completed"], id: \.self) { Text($0.capitalized).tag($0) } }
             HStack {
                 if let project { Button("Delete", role: .destructive) { model.deleteProject(project.id); dismiss() } }
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.secondary(fills: false))
                 Button("Save") {
                     model.saveProject(id: project?.id, name: name.trimmingCharacters(in: .whitespaces), color: color, description: notes, status: status)
                     dismiss()
                 }
-                .keyboardShortcut(.return, modifiers: .command).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .keyboardShortcut(.return, modifiers: .command).buttonStyle(.primary(compact: true)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
-        .padding(16).frame(minWidth: 320).background(Theme.bar)
+        .padding(Space.l).frame(minWidth: 320).background(ThemeColor.bar)
         .windowTheme()
         .onAppear {
             if let project { name = project.name; color = project.color; notes = project.description; status = project.status }
@@ -199,13 +202,13 @@ public struct SettingsView: View {
             }
             LabelsSection()
             Section("Status") {
-                LabeledContent("Last sync", value: model.lastSync.map { Format.ago($0) } ?? "never")
-                if let e = model.syncError { Text(e).foregroundStyle(Theme.red) }
+                LabeledContent("Last sync", value: model.lastSync.map { DisplayFormat.ago($0) } ?? "never")
+                if let e = model.syncError { Text(e).foregroundStyle(ThemeColor.danger) }
                 Button { Task { await model.syncNow() } } label: { model.syncing ? AnyView(ProgressView()) : AnyView(Text("Sync now")) }
                     .disabled(model.syncing || !model.syncConfigured)
             }
         }
-        .formStyle(.grouped).scrollContentBackground(.hidden).background(Theme.bar)
+        .formStyle(.grouped).scrollContentBackground(.hidden).background(ThemeColor.bar, ignoresSafeAreaEdges: .all)
         #if os(macOS)
         .frame(width: 460)
         #endif
@@ -244,15 +247,15 @@ private struct LabelRow: View {
     init(label: LedgerCore.Label) { self.label = label; _name = State(initialValue: label.name) }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             Menu {
-                ForEach(Theme.swatches, id: \.self) { hex in
+                ForEach(StoredColor.swatches, id: \.self) { hex in
                     Button { model.updateLabel(label.id, color: hex) } label: { Text(hex == label.color ? "✓ \(hex)" : hex) }
                 }
-            } label: { Circle().fill(Color.stored(label.color)).frame(width: 12, height: 12) }
+            } label: { Circle().fill(Color.stored(label.color)).frame(width: 12, height: 12).accessibilityLabel("Color") }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Colour")
             TextField("Name", text: $name).onSubmit { model.updateLabel(label.id, name: name) }
-            Button(role: .destructive) { model.deleteLabel(label.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Delete label")
+            Button(role: .destructive) { model.deleteLabel(label.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Delete label").accessibilityLabel("Delete label")
         }
         .onChange(of: label.name) { _, n in name = n }
     }

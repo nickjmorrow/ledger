@@ -1,7 +1,7 @@
 #!/bin/sh
 # Everything a change must pass before it's done: formatting, lint, and every test suite. CI runs this same script.
 # Usage: scripts/check          (all test suites, including the MCP server against the release CLI)
-#        scripts/check --fast   (format and lint only)
+#        scripts/check --fast   (format, lint and the SharedUI rules only)
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -12,6 +12,9 @@ swiftformat --lint .
 
 step "Lint (SwiftLint)"
 swiftlint lint --quiet
+
+step "SharedUI lint rules and suppressions"
+lint/shared-ui/shared-ui-lint UI/Sources App
 
 [ "${1:-}" = "--fast" ] && { printf '\nFormat and lint passed.\n'; exit 0; }
 

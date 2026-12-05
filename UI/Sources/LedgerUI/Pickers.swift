@@ -1,5 +1,6 @@
 import Foundation
 import LedgerCore
+import SharedUI
 import SwiftUI
 
 public struct PickerOption: Identifiable {
@@ -7,7 +8,7 @@ public struct PickerOption: Identifiable {
     public var title: String
     public var symbol: String?
     public var level: Double?
-    public var tint: Color = Theme.text
+    public var tint = AnyShapeStyle(ThemeColor.text)
     public var selected = false
     /// The key that chooses it while the picker is open.
     public var hint: String?
@@ -25,16 +26,16 @@ extension LedgerModel {
         switch kind {
         case .status:
             return Status.allCases.enumerated().map { n, s in
-                PickerOption(id: s.rawValue, title: s.title, symbol: s.symbol, tint: s.tint, selected: i.status == s, hint: "\(n + 1)") { self.setStatus(i, s) }
+                PickerOption(id: s.rawValue, title: s.title, symbol: s.symbol, tint: AnyShapeStyle(s.tint), selected: i.status == s, hint: "\(n + 1)") { self.setStatus(i, s) }
             }
         case .priority:
             return [1, 2, 3, 4, 0].map { p in
                 let pr = Priority(rawValue: p)!
-                return PickerOption(id: "p\(p)", title: pr.title, symbol: pr.symbol, level: pr.level, tint: pr.tint, selected: i.priority == p, hint: "\(p)") { self.setPriority(i, p) }
+                return PickerOption(id: "p\(p)", title: pr.title, symbol: pr.symbol, level: pr.level, tint: AnyShapeStyle(pr.tint), selected: i.priority == p, hint: "\(p)") { self.setPriority(i, p) }
             }
         case .label:
             return labels.enumerated().map { n, l in
-                PickerOption(id: l.id, title: l.name, symbol: "circle.fill", tint: Color.stored(l.color), selected: i.labels.contains(l.id), hint: n < 9 ? "\(n + 1)" : nil, keepsOpen: true) { self.toggleLabel(i, l.id) }
+                PickerOption(id: l.id, title: l.name, symbol: "circle.fill", tint: AnyShapeStyle(Color.stored(l.color)), selected: i.labels.contains(l.id), hint: n < 9 ? "\(n + 1)" : nil, keepsOpen: true) { self.toggleLabel(i, l.id) }
             }
         case .due:
             let cal = Calendar.current, now = Date()

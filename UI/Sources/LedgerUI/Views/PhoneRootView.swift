@@ -15,16 +15,17 @@ public struct PhoneRootView: View {
         @Bindable var model = model
         ZStack(alignment: .bottomTrailing) {
             TabView(selection: $tab) {
-                page(.inbox).tabItem { SwiftUI.Label("Inbox", systemImage: "tray") }.tag(0)
-                page(.cycle(nil)).tabItem { SwiftUI.Label("Current Cycle", systemImage: "arrow.triangle.2.circlepath") }.tag(1)
-                page(.all).tabItem { SwiftUI.Label("All Issues", systemImage: "list.bullet") }.tag(2)
+                Tab("Inbox", systemImage: "tray", value: 0) { page(.inbox) }
+                Tab("Current Cycle", systemImage: "arrow.triangle.2.circlepath", value: 1) { page(.cycle(nil)) }
+                Tab("All Issues", systemImage: "list.bullet", value: 2) { page(.all) }
             }
             Button { model.compose(status: .inbox) } label: {
-                Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(Theme.bar)
-                    .frame(width: 56, height: 56).background(Theme.accent, in: Circle())
+                Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(ThemeColor.onAccent)
+                    .frame(width: 56, height: 56).background(ThemeColor.accent, in: Circle())
                     .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
             }
-            .padding(.trailing, 18).padding(.bottom, 66)
+            .buttonStyle(.pressable)
+            .padding(.trailing, Space.l).padding(.bottom, 66)
             .accessibilityLabel("New issue")
         }
         .sheet(isPresented: $model.composing) { QuickAddSheet(status: model.composeStatus).presentationDetents([.height(220), .medium]) }
@@ -32,7 +33,7 @@ public struct PhoneRootView: View {
         .alert("Something went wrong", isPresented: Binding { model.error != nil } set: { if !$0 { model.error = nil } }) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
-        .sharedTheme(.ledger)   // dark and the gold tint as before; screens moved to SharedUI read it
+        .sharedTheme(.ledger)
         .onAppear { model.start() }
         .onChange(of: phase) { _, p in if p == .active { model.start() } else { model.stop() } }
         .environment(\.openSettings) { settings = true }
@@ -60,11 +61,12 @@ private struct PhonePage: View {
         Group {
             if scope == .projects { PhoneProjects() } else { PhoneList(scope: scope, search: search) }
         }
-        .background(Theme.background)
+        .screenSurface()
         .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { openSettings() } label: { Image(systemName: model.syncError == nil ? "gearshape" : "exclamationmark.triangle").foregroundStyle(model.syncError == nil ? Theme.dim : Theme.red) }
+                Button { openSettings() } label: { Image(systemName: model.syncError == nil ? "gearshape" : "exclamationmark.triangle").foregroundStyle(Color.ledger(model.syncError == nil ? .dim : .danger)) }
+                    .accessibilityLabel(model.syncError == nil ? "Settings" : "Settings, sync has a problem")
             }
         }
         .modifier(SearchIf(on: scope == .all, text: $search))
@@ -96,19 +98,19 @@ private struct PhoneList: View {
         let issues = pick()
         let groups = IssueGrouping.group(issues)
         List {
-            if case .cycle = scope { CycleHeader(cycle: model.currentCycle).listRowBackground(Theme.background).listRowSeparator(.hidden) }
+            if case .cycle = scope { CycleHeader(cycle: model.currentCycle).listRowBackground(ThemeColor.background.view).listRowSeparator(.hidden) }
             ForEach(groups) { g in
                 Section {
                     if scope == .inbox || !model.collapsed.contains(g.status) {
                         ForEach(g.issues) { i in
                             NavigationLink(value: i.id) { IssueRow(issue: i, compact: true) }
-                                .listRowBackground(Theme.background).listRowSeparatorTint(Theme.line)
+                                .listRowBackground(ThemeColor.background.view).listRowSeparatorTint(.ledger(.line))
                                 .swipeActions(edge: .leading) {
-                                    Button { model.setStatus(i, .done) } label: { SwiftUI.Label("Done", systemImage: "checkmark") }.tint(Theme.green)
+                                    Button { model.setStatus(i, .done) } label: { SwiftUI.Label("Done", systemImage: "checkmark") }.tint(Color.ledger(.done))
                                 }
                                 .swipeActions(edge: .trailing) {
                                     Button(role: .destructive) { model.delete(i) } label: { SwiftUI.Label("Delete", systemImage: "trash") }
-                                    Button { model.setStatus(i, .canceled) } label: { SwiftUI.Label("Cancel", systemImage: "xmark") }.tint(Theme.faint)
+                                    Button { model.setStatus(i, .canceled) } label: { SwiftUI.Label("Cancel", systemImage: "xmark") }.tint(Color.ledger(.faint))
                                 }
                         }
                     }
@@ -116,10 +118,20 @@ private struct PhoneList: View {
                     if scope != .inbox { GroupHeader(group: g).listRowInsets(EdgeInsets()) }
                 }
             }
-            if groups.isEmpty { EmptyState(text: search.isEmpty ? "Nothing here" : "No matches").listRowBackground(Theme.background) }
+            if groups.isEmpty { emptyState.listRowBackground(ThemeColor.background.view).listRowSeparator(.hidden) }
         }
-        .listStyle(.plain).scrollContentBackground(.hidden)
+        .listStyle(.plain).listSurface()
         .refreshable { await model.syncNow() }
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        if !search.isEmpty {
+            EmptyState("No matches", systemImage: "magnifyingglass", message: "No issue has those words.")
+        } else if scope == .inbox {
+            EmptyState("Inbox is empty", systemImage: "tray", message: "New issues land here until you sort them.")
+        } else {
+            EmptyState("Nothing here", systemImage: "checklist", message: "Issues show up here once they are added.")
+        }
     }
 
     private func pick() -> [Issue] {
@@ -148,21 +160,24 @@ private struct PhoneProjects: View {
                 NavigationLink {
                     ProjectIssues(project: p)
                 } label: {
-                    HStack(spacing: 10) {
-                        Circle().fill(Color.stored(p.color)).frame(width: 10, height: 10)
-                        Text(p.name)
+                    HStack(spacing: Space.m) {
+                        Circle().fill(Color.stored(p.color)).frame(width: 10, height: 10).accessibilityHidden(true)
+                        Text(p.name).textRole(.body)
                         Spacer()
                         let c = model.projectCounts(p.id)
-                        Text("\(c.open) open").font(.caption).foregroundStyle(Theme.dim)
+                        Text("\(c.open) open").textRole(.figureSmall).foregroundStyle(ThemeColor.dim)
                     }
                 }
-                .listRowBackground(Theme.background)
-                .swipeActions { Button("Edit") { editing = p }.tint(Theme.blue) }
+                .listRowBackground(ThemeColor.background.view)
+                .swipeActions { Button("Edit") { editing = p }.tint(Color.ledger(.info)) }
             }
-            if model.projects.isEmpty { EmptyState(text: "No projects yet").listRowBackground(Theme.background) }
+            if model.projects.isEmpty {
+                EmptyState("No projects yet", systemImage: "folder", message: "Tap + to group issues under a project.")
+                    .listRowBackground(ThemeColor.background.view).listRowSeparator(.hidden)
+            }
         }
-        .listStyle(.plain).scrollContentBackground(.hidden)
-        .toolbar { ToolbarItem(placement: .topBarLeading) { Button { creating = true } label: { Image(systemName: "plus") } } }
+        .listStyle(.plain).listSurface()
+        .toolbar { ToolbarItem(placement: .topBarLeading) { Button { creating = true } label: { Image(systemName: "plus") }.accessibilityLabel("New project") } }
         .sheet(isPresented: $creating) { ProjectEditor(project: nil).presentationDetents([.medium]) }
         .sheet(item: $editing) { ProjectEditor(project: $0).presentationDetents([.medium]) }
     }
@@ -178,14 +193,17 @@ private struct ProjectIssues: View {
                 Section {
                     if !model.collapsed.contains(g.status) {
                         ForEach(g.issues) { i in
-                            NavigationLink(value: i.id) { IssueRow(issue: i, compact: true) }.listRowBackground(Theme.background)
+                            NavigationLink(value: i.id) { IssueRow(issue: i, compact: true) }.listRowBackground(ThemeColor.background.view)
                         }
                     }
                 } header: { GroupHeader(group: g).listRowInsets(EdgeInsets()) }
             }
-            if groups.isEmpty { EmptyState(text: "No issues in this project").listRowBackground(Theme.background) }
+            if groups.isEmpty {
+                EmptyState("No issues in this project", systemImage: "folder", message: "Give an issue this project to see it here.")
+                    .listRowBackground(ThemeColor.background.view).listRowSeparator(.hidden)
+            }
         }
-        .listStyle(.plain).scrollContentBackground(.hidden).background(Theme.background)
+        .listStyle(.plain).listSurface()
         .navigationTitle(project.name)
     }
 }

@@ -1,0 +1,5 @@
+# Lint and format suppressions this app permits, one per line:
+#   file | directive | reason
+# lint/shared-ui/shared-ui-lint fails on any swiftlint:disable or swiftformat:disable in app code that is not listed here,
+# and on any line here that is no longer in the code.
+App/Widgets/LedgerWidget.swift | swiftlint:disable shared_ui_color_literal shared_ui_fixed_font_size shared_ui_literal_radius | The widget is the app icon's plate at a fixed size: its palette is the icon's (SharedUI's Ledger theme has no plate colors yet) and its type is set to the plate, not to a text role

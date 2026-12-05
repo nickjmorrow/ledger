@@ -2,44 +2,40 @@ import LedgerCore
 import SharedUI
 import SwiftUI
 
-/// Vault: warm graphite and ivory, with gold leaf used sparingly, like engraving. Serif titles, monospaced figures.
-/// Meant to feel weighty and lasting: a bank, a church and a gym. Dark only. The values live in SharedUI's
-/// `SharedTheme.ledger`; these names pass them through for code that needs a plain `Color`.
-public enum Theme {
-    private static let shared = SharedTheme.ledger
+// Ledger's look is SharedUI's `SharedTheme.ledger` (Vault: warm graphite and ivory, gold leaf used sparingly, serif
+// titles, monospaced figures), set once at each root with `.sharedTheme(.ledger)`. Views take colors from `ThemeColor`,
+// type from `.textRole`, and spacing, radii and motion from SharedUI's tokens. This file holds what is Ledger's own:
+// the colors people pick for labels and projects, and the status and priority glyphs.
 
-    public static let background = shared.color(.background)   // content
-    public static let bar = shared.color(.bar)                 // sidebar, bars, sheets
-    public static let card = shared.color(.card)               // cards, inputs
-    public static let field = shared.color(.field)
-    public static let raised = shared.color(.raised)           // selected and hovered rows
-    public static let line = shared.color(.line)               // hairline rules
-
-    public static let text = shared.color(.text)               // ivory
-    public static let dim = shared.color(.dim)
-    public static let faint = shared.color(.faint)
-
-    public static let accent = shared.color(.accent)           // gold leaf: selection, progress, drop targets, Today
-    public static let red = shared.color(.danger)
-    public static let green = shared.color(.done)
-    public static let blue = shared.color(.info)
-    public static let orange = shared.color(.warning)
-    public static let yellow = shared.color(.accentBright)
-
+/// The colors a label or project can have. They are data, stored as "#rrggbb" on the row, not part of the theme.
+public enum StoredColor {
     /// Swatches offered for projects and new labels.
     public static let swatches: [String] = ["#c9a55a", "#d39a5e", "#d47c68", "#b98ca9", "#90a8ca", "#80b1ad", "#8fb68a", "#d6bf72", "#b7ad9a"]
+}
 
-    public static let radius: CGFloat = 3
+extension Color {
+    /// A theme color as a plain `Color`, for the few places drawn outside the view's environment (the window toolbar,
+    /// swipe actions, bar buttons, a list's separators), where `ThemeColor` would read SharedUI's default theme.
+    static func ledger(_ role: ColorRole) -> Color { SharedTheme.ledger.color(role) }
 
-    /// Titles and column names: New York.
-    public static func serif(_ style: Font.TextStyle) -> Font { .system(style, design: .serif).weight(.semibold) }
-    /// Identifiers, counts and dates: SF Mono, like figures in a ledger.
-    public static func mono(_ style: Font.TextStyle = .caption) -> Font { .system(style, design: .monospaced) }
+    /// A color the user picked for a label or project, stored as "#rrggbb"; anything unreadable draws as dim text.
+    static func stored(_ hex: String) -> Color {
+        let s = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
+        guard s.count == 6, let value = UInt32(s, radix: 16) else { return .ledger(.dim) }
+        #if canImport(UIKit)
+        return Color(uiColor: RGB(value).platformColor)
+        #else
+        return Color(nsColor: RGB(value).platformColor)
+        #endif
+    }
 }
 
 extension View {
-    /// Section labels: small letter-spaced capitals.
-    func caps() -> some View { font(.caption2.weight(.semibold)).textCase(.uppercase).tracking(1.4).foregroundStyle(Theme.faint) }
+    /// Group, column and window names: the theme's title face (New York) at the size of the text around it.
+    /// SharedUI's own title roles (`.title`, `.display`) are for a screen's one large title.
+    func headingFont(_ style: Font.TextStyle) -> some View {
+        font(.system(style, design: TextRole.title.design(in: .ledger), weight: .semibold))
+    }
 
     /// A sheet's or the Settings window's root on the Mac, where a new window doesn't take the main window's theme.
     func windowTheme() -> some View {
@@ -47,20 +43,6 @@ extension View {
         sharedTheme(.ledger)
         #else
         self
-        #endif
-    }
-}
-
-extension Color {
-    /// A color the user picked for a label or project, stored as "#rrggbb". Data, not part of the theme;
-    /// anything unreadable draws as dim text.
-    static func stored(_ hex: String) -> Color {
-        let s = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
-        guard s.count == 6, let value = UInt32(s, radix: 16) else { return Theme.dim }
-        #if canImport(UIKit)
-        return Color(uiColor: RGB(value).platformColor)
-        #else
-        return Color(nsColor: RGB(value).platformColor)
         #endif
     }
 }
@@ -76,13 +58,13 @@ extension Status {
         case .duplicate: return "equal.circle"
         }
     }
-    public var tint: Color {
+    public var tint: ThemeColor {
         switch self {
-        case .inbox: return Theme.dim
-        case .todo: return Theme.text
-        case .today: return Theme.accent
-        case .done: return Theme.green
-        case .canceled, .duplicate: return Theme.faint
+        case .inbox: return .dim
+        case .todo: return .text
+        case .today: return .accent
+        case .done: return .done
+        case .canceled, .duplicate: return .faint
         }
     }
 }
@@ -97,20 +79,20 @@ extension Priority {
         }
     }
     public var level: Double? { [.high: 1.0, .medium: 0.66, .low: 0.33][self] }
-    public var tint: Color {
+    public var tint: ThemeColor {
         switch self {
-        case .none: return Theme.faint
-        case .urgent: return Theme.red
-        case .high: return Theme.orange
-        case .medium: return Theme.yellow
-        case .low: return Theme.blue
+        case .none: return .faint
+        case .urgent: return .danger
+        case .high: return .warning
+        case .medium: return .accentBright
+        case .low: return .info
         }
     }
 }
 
 struct StatusGlyph: View {
     let status: Status
-    var body: some View { Image(systemName: status.symbol).foregroundStyle(status.tint).frame(width: 16) }
+    var body: some View { Image(systemName: status.symbol).foregroundStyle(status.tint).frame(width: 16).accessibilityLabel(status.title) }
 }
 
 struct PriorityGlyph: View {

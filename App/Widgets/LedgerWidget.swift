@@ -15,7 +15,10 @@ struct Provider: TimelineProvider {
     }
 }
 
-// The app icon's plate: deep teal tile, brass lines, cream text, sage marks.
+// The home-screen widget is drawn as the app icon's plate: deep teal tile, brass lines, cream text, sage marks. That
+// palette is the icon's, not the app's theme, and the type is set to the plate's fixed size, so the SharedUI rules for
+// theme colors, text roles and radius tokens are off for this file (see lint/suppressions.allow).
+// swiftlint:disable shared_ui_color_literal shared_ui_fixed_font_size shared_ui_literal_radius
 private let ink = Color(red: 0x0F / 255, green: 0x23 / 255, blue: 0x21 / 255)
 private let brass = Color(red: 0xC9 / 255, green: 0xA8 / 255, blue: 0x5C / 255)
 private let bone = Color(red: 0xE8 / 255, green: 0xDC / 255, blue: 0xC0 / 255)

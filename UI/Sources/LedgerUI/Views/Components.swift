@@ -1,12 +1,15 @@
 import LedgerCore
+import SharedUI
 import SwiftUI
 
+/// A label's name in the color the user gave it. Drawn to SharedUI's `Chip` measures; `Chip` itself only takes the
+/// theme's tones, and a label's color is data.
 struct LabelChip: View {
     let label: LedgerCore.Label
     var body: some View {
         let c = Color.stored(label.color)
-        Text(label.name).font(.caption2).lineLimit(1)
-            .padding(.horizontal, 6).padding(.vertical, 1)
+        Text(label.name).font(.caption.weight(.semibold)).lineLimit(1)
+            .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
             .foregroundStyle(c).background(c.opacity(0.16), in: Capsule())
     }
 }
@@ -22,47 +25,47 @@ struct IssueRow: View {
         let project = model.project(issue.projectId)
         let kids = model.children(of: issue.id)
         let overdue = Format.isOverdue(issue)
-        let meta = HStack(spacing: 6) {
+        let meta = HStack(spacing: Space.s) {
             ForEach(chips.prefix(3)) { LabelChip(label: $0) }
-            if chips.count > 3 { Text("+\(chips.count - 3)").font(.caption2).foregroundStyle(Theme.faint) }
+            if chips.count > 3 { Text("+\(chips.count - 3)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint) }
             if let project {
-                HStack(spacing: 3) { Circle().fill(Color.stored(project.color)).frame(width: 6, height: 6); Text(project.name).lineLimit(1) }
-                    .font(.caption).foregroundStyle(Theme.dim)
+                HStack(spacing: Space.xs) { Circle().fill(Color.stored(project.color)).frame(width: 6, height: 6).accessibilityHidden(true); Text(project.name).lineLimit(1) }
+                    .textRole(.caption).foregroundStyle(ThemeColor.dim)
             }
             if !kids.isEmpty {
-                HStack(spacing: 3) { Image(systemName: "arrow.turn.down.right"); Text("\(kids.filter { $0.status.isClosed }.count)/\(kids.count)") }
-                    .font(.caption).foregroundStyle(Theme.dim)
+                HStack(spacing: Space.xs) { Image(systemName: "arrow.turn.down.right").accessibilityLabel("Sub-issues done"); Text("\(kids.filter { $0.status.isClosed }.count)/\(kids.count)") }
+                    .textRole(.figureSmall).foregroundStyle(ThemeColor.dim)
             }
             if let d = issue.dueDate {
-                Text(Format.due(d)).font(Theme.mono()).foregroundStyle(overdue ? Theme.red : Theme.dim)
+                Text(Format.due(d)).textRole(.figureSmall).foregroundStyle(overdue ? ThemeColor.danger : ThemeColor.dim)
             }
-            if issue.recur != nil { Image(systemName: "repeat").font(.caption2).foregroundStyle(Theme.faint) }
+            if issue.recur != nil { Image(systemName: "repeat").textRole(.caption).foregroundStyle(ThemeColor.faint).accessibilityLabel("Repeats") }
         }
         if compact {
-            HStack(alignment: .top, spacing: 10) {
-                StatusGlyph(status: issue.status).padding(.top, 2)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(issue.title).foregroundStyle(issue.status.isClosed ? Theme.dim : Theme.text).lineLimit(2)
-                    HStack(spacing: 6) {
-                        PriorityGlyph(priority: issue.priority).font(.caption)
-                        Text(issue.identifier).font(Theme.mono()).foregroundStyle(Theme.faint)
+            HStack(alignment: .top, spacing: Space.m) {
+                StatusGlyph(status: issue.status).padding(.top, Space.xxs)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(issue.title).textRole(.body).foregroundStyle(issue.status.isClosed ? ThemeColor.dim : ThemeColor.text).lineLimit(2)
+                    HStack(spacing: Space.s) {
+                        PriorityGlyph(priority: issue.priority).textRole(.caption)
+                        Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                         meta
                     }
                 }
                 Spacer(minLength: 0)
             }
         } else {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 PriorityGlyph(priority: issue.priority)
-                Text(issue.identifier).font(Theme.mono()).foregroundStyle(Theme.faint).frame(width: 58, alignment: .leading)
+                Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint).frame(width: 58, alignment: .leading)
                 StatusGlyph(status: issue.status)
-                Text(issue.title).foregroundStyle(issue.status.isClosed ? Theme.dim : Theme.text).lineLimit(1)
-                Spacer(minLength: 8)
+                Text(issue.title).textRole(.body).foregroundStyle(issue.status.isClosed ? ThemeColor.dim : ThemeColor.text).lineLimit(1)
+                Spacer(minLength: Space.s)
                 meta.layoutPriority(1)
             }
-            .padding(.horizontal, 12).frame(height: 34)
-            .background(selected ? Theme.raised : Color.clear)
-            .overlay(alignment: .leading) { if selected { Rectangle().fill(Theme.accent).frame(width: 2) } }
+            .padding(.horizontal, Space.m).frame(height: 34)
+            .background(ThemeColor.raised.opacity(selected ? 1 : 0))
+            .overlay(alignment: .leading) { if selected { Rectangle().fill(ThemeColor.accent).frame(width: 2) } }
             .contentShape(Rectangle())
         }
     }
@@ -76,7 +79,7 @@ struct FilterBar: View {
 
     var body: some View {
         @Bindable var model = model
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s) {
             chip("Status", active: !model.filter.statuses.isEmpty) {
                 ForEach(IssueGrouping.order, id: \.self) { s in
                     Toggle(isOn: toggle(\.statuses, s.rawValue)) { SwiftUI.Label(s.title, systemImage: s.symbol) }
@@ -102,16 +105,16 @@ struct FilterBar: View {
                 ForEach(DueFilter.allCases, id: \.self) { d in Button { model.filter.due = d } label: { Text(model.filter.due == d ? "✓ \(d.title)" : d.title) } }
             }
             if !model.filter.isEmpty {
-                Button("Clear") { model.filter = ViewFilter() }.buttonStyle(.plain).font(.caption).foregroundStyle(Theme.dim)
+                Button("Clear") { model.filter = ViewFilter() }.buttonStyle(.plain).textRole(.caption).foregroundStyle(ThemeColor.dim)
             }
             Spacer()
             if case let .view(id) = model.scope {
-                if model.viewChanged { Button("Update view") { model.updateView(id) }.font(.caption).buttonStyle(.borderless) }
+                if model.viewChanged { Button("Update view") { model.updateView(id) }.textRole(.caption).buttonStyle(.borderless) }
             } else if !model.filter.isEmpty {
-                Button("Save as view") { viewName = ""; naming = true }.font(.caption).buttonStyle(.borderless)
+                Button("Save as view") { viewName = ""; naming = true }.textRole(.caption).buttonStyle(.borderless)
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 6)
+        .padding(.horizontal, Space.m).padding(.vertical, Space.s)
         .alert("Save as view", isPresented: $naming) {
             TextField("Name", text: $viewName)
             Button("Save") { if !viewName.trimmingCharacters(in: .whitespaces).isEmpty { model.saveView(name: viewName) } }
@@ -126,11 +129,7 @@ struct FilterBar: View {
     }
 
     private func chip<C: View>(_ name: String, active: Bool, @ViewBuilder _ content: () -> C) -> some View {
-        Menu { content() } label: {
-            Text(name).font(.caption).padding(.horizontal, 8).padding(.vertical, 3)
-                .foregroundStyle(active ? Theme.bar : Theme.dim)
-                .background(active ? Theme.accent : Theme.field, in: Capsule())
-        }
+        Menu { content() } label: { Chip(name, tone: active ? .accent : .neutral, filled: active) }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
     }
 }
@@ -140,26 +139,23 @@ struct GroupHeader: View {
     @Environment(LedgerModel.self) private var model
     let group: IssueGrouping.Group
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: model.collapsed.contains(group.status) ? "chevron.right" : "chevron.down").font(.caption2).foregroundStyle(Theme.faint).frame(width: 12)
+        HStack(spacing: Space.s) {
+            Image(systemName: model.collapsed.contains(group.status) ? "chevron.right" : "chevron.down").textRole(.caption).foregroundStyle(ThemeColor.faint).frame(width: 12).accessibilityHidden(true)
             StatusGlyph(status: group.status)
-            Text(group.status.title).font(Theme.serif(.subheadline)).foregroundStyle(Theme.text)
-            Text("\(group.issues.count)").font(Theme.mono()).foregroundStyle(Theme.faint)
+            Text(group.status.title).headingFont(.subheadline).foregroundStyle(ThemeColor.text)
+            Text("\(group.issues.count)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
             Spacer()
             #if os(macOS)
-            Button { model.compose(status: group.status) } label: { Image(systemName: "plus") }.buttonStyle(.plain).foregroundStyle(Theme.dim)
+            Button { model.compose(status: group.status) } label: { Image(systemName: "plus") }.buttonStyle(.plain).foregroundStyle(ThemeColor.dim)
+                .accessibilityLabel("New \(group.status.title) issue")
             #endif
         }
-        .padding(.horizontal, 12).frame(height: 32)
-        .background(Theme.bar)
+        .padding(.horizontal, Space.m).frame(minHeight: 32)
+        .background(ThemeColor.bar)
         .contentShape(Rectangle())
+        .accessibilityAddTraits(.isHeader)
         .onTapGesture { model.toggleCollapsed(group.status) }
     }
-}
-
-struct EmptyState: View {
-    let text: String
-    var body: some View { Text(text).foregroundStyle(Theme.faint).frame(maxWidth: .infinity, minHeight: 160) }
 }
 
 /// The cycle page's header: dates, days left and progress.
@@ -171,24 +167,24 @@ struct CycleHeader: View {
             let mine = model.issues.filter { $0.cycleId == cycle.id && $0.status != .canceled && $0.status != .duplicate }
             let done = mine.filter { $0.status == .done }.count
             let left = Ledger.date(fromDay: cycle.endsAt).flatMap { Calendar.current.dateComponents([.day], from: Ledger.date(fromDay: Ledger.day())!, to: $0).day } ?? 0
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 HStack {
                     // The cycle's name is already the screen's title, so only its dates go here.
-                    Text(Format.range(cycle)).font(Theme.mono(.subheadline)).foregroundStyle(Theme.dim)
+                    Text(Format.range(cycle)).textRole(.figure).foregroundStyle(ThemeColor.dim)
                     Spacer()
-                    Text(left > 0 ? "\(left) days left" : "ended").font(.subheadline).foregroundStyle(Theme.accent)
+                    Text(left > 0 ? "\(left) days left" : "ended").textRole(.secondary).foregroundStyle(ThemeColor.accent)
                 }
                 // Drawn rather than a ProgressView, whose fill ignores the tint on the Mac.
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.line)
-                        Capsule().fill(Theme.accent).frame(width: g.size.width * Double(done) / Double(max(mine.count, 1)))
+                        Capsule().fill(ThemeColor.line)
+                        Capsule().fill(ThemeColor.accent).frame(width: g.size.width * Double(done) / Double(max(mine.count, 1)))
                     }
                 }
-                .frame(height: 4)
-                Text("\(done) of \(mine.count) done").font(Theme.mono()).foregroundStyle(Theme.dim)
+                .frame(height: 4).accessibilityHidden(true)
+                Text("\(done) of \(mine.count) done").textRole(.figureSmall).foregroundStyle(ThemeColor.dim)
             }
-            .padding(12)
+            .padding(Space.m)
         }
     }
 }

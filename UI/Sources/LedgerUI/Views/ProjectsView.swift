@@ -28,10 +28,13 @@ struct ProjectsView: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu { Button("Edit") { editing = p }; Button("Delete", role: .destructive) { model.deleteProject(p.id) } }
-                .swipeActions { Button("Edit") { editing = p }.tint(ThemeColor.info) }
+                .swipeActions { Button("Edit") { editing = p }.tint(Color.ledger(.info)) }
                 .listRowBackground(ThemeColor.background.view)
             }
-            if model.projects.isEmpty { EmptyState(text: "No projects yet").listRowBackground(ThemeColor.background.view) }
+            if model.projects.isEmpty {
+                EmptyState("No projects yet", systemImage: "folder", message: "Add one with + to group issues under a project.")
+                    .listRowBackground(ThemeColor.background.view).listRowSeparator(.hidden)
+            }
         }
         .listStyle(.plain).listSurface()
         .toolbar { ToolbarItem { Button { creating = true } label: { Image(systemName: "plus") }.accessibilityLabel("New project") } }

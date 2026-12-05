@@ -19,7 +19,7 @@ public struct MacRootView: View {
             Content()
         }
         .inspector(isPresented: $model.detailOpen) {
-            Group { if let id = model.selectedID { IssueDetailView(id: id) } else { EmptyState(text: "No issue selected") } }
+            Group { if let id = model.selectedID { IssueDetailView(id: id) } else { EmptyState("No issue selected", systemImage: "sidebar.right", message: "Pick an issue to see its details here.") } }
                 .inspectorColumnWidth(min: 340, ideal: 420, max: 620)
         }
         .overlay { if model.picker != nil { PickerOverlay() } }
@@ -32,9 +32,9 @@ public struct MacRootView: View {
         .alert("Something went wrong", isPresented: Binding { model.error != nil } set: { if !$0 { model.error = nil } }) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
-        .sharedTheme(.ledger)   // dark, gold tint and the graphite ground, as before; screens moved to SharedUI read it
+        .sharedTheme(.ledger)
         .toolbar(removing: .title)
-        .toolbarBackground(Theme.bar, for: .windowToolbar)
+        .toolbarBackground(Color.ledger(.bar), for: .windowToolbar)
         .onAppear {
             keys.install(model); model.start()
             // The search field would otherwise take focus at launch, which turns the single-key shortcuts off.
@@ -116,14 +116,14 @@ private struct Sidebar: View {
                 }
             }
         }
-        .listStyle(.sidebar).scrollContentBackground(.hidden).background(Theme.bar)
+        .listStyle(.sidebar).scrollContentBackground(.hidden).background(ThemeColor.bar)
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 6) {
+            HStack(spacing: Space.s) {
                 if model.syncing { ProgressView().controlSize(.mini) }
-                Text(model.syncLabel).lineLimit(1).font(.caption2).foregroundStyle(model.syncError == nil ? Theme.faint : Theme.red)
+                Text(model.syncLabel).lineLimit(1).textRole(.caption).foregroundStyle(model.syncError == nil ? ThemeColor.faint : ThemeColor.danger)
                 Spacer()
             }
-            .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.bar).help(model.syncLabel)
+            .padding(.horizontal, Space.m).padding(.vertical, Space.s).background(ThemeColor.bar).help(model.syncLabel)
         }
     }
 
@@ -131,7 +131,7 @@ private struct Sidebar: View {
         HStack {
             Label(name, systemImage: icon)
             Spacer()
-            if count > 0 { Text("\(count)").font(Theme.mono()).foregroundStyle(Theme.faint) }
+            if count > 0 { Text("\(count)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint) }
         }.tag(scope)
     }
 }
@@ -151,40 +151,40 @@ private struct Content: View {
             default:
                 if case .cycle = model.scope, !model.searching { CycleHeader(cycle: model.cycle({ if case let .cycle(id) = model.scope { return id ?? model.currentCycleID } else { return nil } }())) }
                 FilterBar()
-                Divider().overlay(Theme.line)
+                Divider().overlay(ThemeColor.line)
                 if model.layout == .board, !model.isPlainList { BoardView() } else { IssueList() }
             }
         }
-        .background(Theme.background)
+        .background(ThemeColor.background)
         // One bar for the whole window: the screen's title on the left, search and actions on the right.
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                HStack(spacing: 8) {
-                    Text(model.title).font(Theme.serif(.title3))
-                    Text("\(model.visible.count)").font(Theme.mono()).foregroundStyle(Theme.faint)
+                HStack(spacing: Space.s) {
+                    Text(model.title).headingFont(.title3)
+                    Text("\(model.visible.count)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                 }
                 .fixedSize()
             }
             .titleWithoutGlass()
             if #available(macOS 26, *) { ToolbarSpacer(.flexible) }
             ToolbarItemGroup(placement: .primaryAction) {
-                HStack(spacing: 4) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.faint)
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(ThemeColor.faint).accessibilityHidden(true)
                     TextField("Search", text: $model.searchText).textFieldStyle(.plain).focused($searchField).frame(width: 160)
                         .onChange(of: searchField) { _, f in model.searchFocused = f }
                 }
-                .padding(.horizontal, 8).padding(.vertical, 4).background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.radius))
+                .padding(.horizontal, Space.s).padding(.vertical, Space.xs).background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                 if model.scope != .projects, !model.isPlainList {
                     Picker("Layout", selection: $model.layout) {
-                        Image(systemName: "list.bullet").tag(Layout.list); Image(systemName: "rectangle.split.3x1").tag(Layout.board)
+                        Image(systemName: "list.bullet").accessibilityLabel("List").tag(Layout.list); Image(systemName: "rectangle.split.3x1").accessibilityLabel("Board").tag(Layout.board)
                     }.pickerStyle(.segmented).labelsHidden().frame(width: 80)
                 }
                 if model.layout == .board, model.scope != .projects, !model.isPlainList {
-                    Button { showDisplay.toggle() } label: { Image(systemName: "slider.horizontal.3") }.help("Display options")
+                    Button { showDisplay.toggle() } label: { Image(systemName: "slider.horizontal.3") }.help("Display options").accessibilityLabel("Display options")
                         .popover(isPresented: $showDisplay, arrowEdge: .bottom) { DisplayOptions() }
                 }
-                Button { model.compose() } label: { Image(systemName: "plus") }.help("New issue (C)")
-                Button { model.detailOpen.toggle() } label: { Image(systemName: "sidebar.right") }.help("Detail (Return)")
+                Button { model.compose() } label: { Image(systemName: "plus") }.help("New issue (C)").accessibilityLabel("New issue")
+                Button { model.detailOpen.toggle() } label: { Image(systemName: "sidebar.right") }.help("Detail (Return)").accessibilityLabel("Show or hide the detail")
             }
         }
         .onChange(of: model.searchFocus) { _, _ in searchField = true }
@@ -216,7 +216,10 @@ private struct IssueList: View {
                             }
                         }
                     }
-                    if groups.isEmpty { EmptyState(text: model.searching ? "No matches" : "Nothing here") }
+                    if groups.isEmpty {
+                        if model.searching { EmptyState("No matches", systemImage: "magnifyingglass", message: "No issue has those words.") }
+                        else { EmptyState("Nothing here", systemImage: "checklist", message: "Press C to add an issue.") }
+                    }
                 }
             }
             .onChange(of: model.selectedID) { _, id in if let id { proxy.scrollTo(id) } }
@@ -242,18 +245,19 @@ struct IssueMenu: View {
 private struct BoardView: View {
     @Environment(LedgerModel.self) private var model
     static let columnPrefix = "column:"
+    static let cardShape = RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, padding: Space.s), style: .continuous)
 
     var body: some View {
         let byStatus = Dictionary(grouping: model.visible, by: \.status)
         let columns = model.boardColumns
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: Space.m) {
                 ForEach(columns, id: \.self) { s in
                     BoardColumn(group: IssueGrouping.Group(status: s, issues: IssueGrouping.sorted(byStatus[s] ?? [], closed: s.isClosed)), columns: columns)
                 }
                 if !model.hiddenColumns.isEmpty { HiddenColumns(counts: byStatus.mapValues(\.count)) }
             }
-            .padding(12)
+            .padding(Space.m)
         }
     }
 
@@ -266,35 +270,36 @@ private struct BoardView: View {
 
         var body: some View {
             let g = group
-            VStack(spacing: 6) {
-                HStack(spacing: 6) {
-                    StatusGlyph(status: g.status); Text(g.status.title).font(Theme.serif(.body))
-                    Text("\(g.issues.count)").font(Theme.mono()).foregroundStyle(Theme.faint)
+            VStack(spacing: Space.s) {
+                HStack(spacing: Space.s) {
+                    StatusGlyph(status: g.status); Text(g.status.title).headingFont(.body)
+                    Text("\(g.issues.count)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                     Spacer()
                     Menu { ColumnMenu(status: g.status, columns: columns) } label: { Image(systemName: "ellipsis") }
-                        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).fixedSize().foregroundStyle(Theme.dim).help("Column options")
-                    Button { model.compose(status: g.status) } label: { Image(systemName: "plus") }.buttonStyle(.plain).foregroundStyle(Theme.dim)
+                        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).fixedSize().foregroundStyle(ThemeColor.dim).help("Column options").accessibilityLabel("Column options")
+                    Button { model.compose(status: g.status) } label: { Image(systemName: "plus") }.buttonStyle(.plain).foregroundStyle(ThemeColor.dim)
+                        .accessibilityLabel("New \(g.status.title) issue")
                 }
-                .padding(.horizontal, 6)
+                .padding(.horizontal, Space.s)
                 .contentShape(Rectangle())
                 .draggable(BoardView.columnPrefix + g.status.rawValue) {
-                    HStack(spacing: 6) { StatusGlyph(status: g.status); Text(g.status.title) }.padding(8).background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.radius))
+                    HStack(spacing: Space.s) { StatusGlyph(status: g.status); Text(g.status.title) }.padding(Space.s).background(ThemeColor.raised, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                 }
                 .contextMenu { ColumnMenu(status: g.status, columns: columns) }
-                Rectangle().fill(Theme.line).frame(height: 1)
+                Rectangle().fill(ThemeColor.line).frame(height: 1)
                 ScrollView {
-                    LazyVStack(spacing: 6) {
-                        ForEach(g.issues.prefix(g.status.isClosed ? 30 : 500)) { i in Card(issue: i) }
-                        if g.status.isClosed, g.issues.count > 30 { Text("+\(g.issues.count - 30) more").font(.caption).foregroundStyle(Theme.faint) }
+                    LazyVStack(spacing: Space.s) {
+                        ForEach(g.issues.prefix(g.status.isClosed ? 30 : 500)) { i in IssueCard(issue: i) }
+                        if g.status.isClosed, g.issues.count > 30 { Text("+\(g.issues.count - 30) more").textRole(.caption).foregroundStyle(ThemeColor.faint) }
                     }
                 }
             }
-            .frame(width: 270).padding(8)
-            .background(targeted ? Theme.raised.opacity(0.55) : Theme.bar, in: RoundedRectangle(cornerRadius: Theme.radius))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius).strokeBorder(Theme.accent.opacity(targeted ? 0.7 : 0), lineWidth: 1.5))
-            .animation(.easeOut(duration: 0.15), value: targeted)
+            .frame(width: 270).padding(Space.s)
+            .background(targeted ? AnyShapeStyle(ThemeColor.raised.opacity(0.55)) : AnyShapeStyle(ThemeColor.bar), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(ThemeColor.accent.opacity(targeted ? 0.7 : 0), lineWidth: 1.5))
+            .animate(Motion.press, value: targeted)
             .dropDestination(for: String.self) { ids, _ in
-                withAnimation(.snappy(duration: 0.25)) {
+                withAnimation(Motion.standard) {
                     for id in ids {
                         if let s = BoardView.column(from: id) { model.moveColumn(s, to: g.status) }
                         else if let i = model.issue(id), i.status != g.status { model.setStatus(i, g.status) }
@@ -314,23 +319,23 @@ private struct BoardView: View {
         @Environment(LedgerModel.self) private var model
         let counts: [Status: Int]
         var body: some View {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Hidden columns").caps().padding(.horizontal, 6).padding(.bottom, 2)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                SectionLabel("Hidden columns").padding(.horizontal, Space.s).padding(.bottom, Space.xxs)
                 ForEach(model.hiddenColumns, id: \.self) { s in
-                    HStack(spacing: 6) {
-                        StatusGlyph(status: s); Text(s.title).font(.callout)
+                    HStack(spacing: Space.s) {
+                        StatusGlyph(status: s); Text(s.title).textRole(.secondary)
                         Spacer()
-                        Text("\(counts[s] ?? 0)").font(Theme.mono()).foregroundStyle(Theme.faint)
+                        Text("\(counts[s] ?? 0)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                     }
-                    .padding(.horizontal, 6).frame(height: 26)
+                    .padding(.horizontal, Space.s).frame(height: 26)
                     .contentShape(Rectangle())
                     .onTapGesture { model.showColumn(s) }
                     .draggable(BoardView.columnPrefix + s.rawValue)
                     .help("Show column")
                 }
             }
-            .frame(width: 170).padding(8)
-            .background(Theme.bar.opacity(0.5), in: RoundedRectangle(cornerRadius: Theme.radius))
+            .frame(width: 170).padding(Space.s)
+            .background(ThemeColor.bar.opacity(0.5), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .dropDestination(for: String.self) { ids, _ in
                 let cols = ids.compactMap(BoardView.column(from:))
                 cols.forEach(model.hideColumn)
@@ -339,27 +344,28 @@ private struct BoardView: View {
         }
     }
 
-    private struct Card: View {
+    /// One issue on the board. Its corners sit inside the column's, so they take the nested radius.
+    private struct IssueCard: View {
         @Environment(LedgerModel.self) private var model
         let issue: Issue
         var body: some View {
             let selected = model.selectedID == issue.id
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text(issue.identifier).font(Theme.mono()).foregroundStyle(Theme.faint)
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(spacing: Space.s) {
+                    Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                     Spacer()
                     PriorityGlyph(priority: issue.priority)
                 }
-                Text(issue.title).font(.callout).foregroundStyle(issue.status.isClosed ? Theme.dim : Theme.text).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 4) {
+                Text(issue.title).textRole(.secondary).foregroundStyle(issue.status.isClosed ? ThemeColor.dim : ThemeColor.text).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: Space.xs) {
                     ForEach(issue.labels.compactMap { model.label($0) }.prefix(3)) { LabelChip(label: $0) }
                     Spacer()
-                    if let d = issue.dueDate { Text(Format.due(d)).font(Theme.mono()).foregroundStyle(Format.isOverdue(issue) ? Theme.red : Theme.dim) }
+                    if let d = issue.dueDate { Text(Format.due(d)).textRole(.figureSmall).foregroundStyle(Format.isOverdue(issue) ? ThemeColor.danger : ThemeColor.dim) }
                 }
             }
-            .padding(10)
-            .background(selected ? Theme.raised : Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(selected ? Theme.accent : Theme.line, lineWidth: selected ? 1.5 : 0.5))
+            .padding(Space.m)
+            .background(selected ? ThemeColor.raised : ThemeColor.card, in: BoardView.cardShape)
+            .overlay(BoardView.cardShape.stroke(selected ? ThemeColor.accent : ThemeColor.line, lineWidth: selected ? 1.5 : 0.5))
             .onTapGesture { model.select(issue.id, open: true) }
             .draggable(issue.id) { DragPreview(issue: issue) }
             .contextMenu { IssueMenu(issue: issue) }
@@ -390,12 +396,12 @@ private struct DisplayOptions: View {
     @Environment(LedgerModel.self) private var model
     var body: some View {
         let shown = model.boardColumns
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Board columns").caps()
+        VStack(alignment: .leading, spacing: Space.s) {
+            SectionLabel("Board columns")
             List {
                 ForEach(shown + model.hiddenColumns, id: \.self) { s in
                     Toggle(isOn: Binding(get: { shown.contains(s) }, set: { _ in model.toggleColumn(s) })) {
-                        HStack(spacing: 6) { StatusGlyph(status: s); Text(s.title) }
+                        HStack(spacing: Space.s) { StatusGlyph(status: s); Text(s.title) }
                     }
                     .moveDisabled(!shown.contains(s))
                 }
@@ -408,12 +414,12 @@ private struct DisplayOptions: View {
             }
             .listStyle(.plain).scrollContentBackground(.hidden).frame(height: 6 * 28)
             HStack {
-                Text("Drag to reorder").font(.caption).foregroundStyle(Theme.faint)
+                Text("Drag to reorder").textRole(.caption).foregroundStyle(ThemeColor.dim)
                 Spacer()
                 Button("Reset") { model.resetColumns() }
             }
         }
-        .padding(12).frame(width: 240)
+        .padding(Space.m).frame(width: 240)
     }
 }
 
@@ -421,24 +427,32 @@ private struct DisplayOptions: View {
 private struct DragPreview: View {
     let issue: Issue
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
                 StatusGlyph(status: issue.status)
-                Text(issue.identifier).font(Theme.mono()).foregroundStyle(Theme.faint)
+                Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                 Spacer()
                 PriorityGlyph(priority: issue.priority)
             }
-            Text(issue.title).font(.callout).foregroundStyle(Theme.text).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            Text(issue.title).textRole(.secondary).foregroundStyle(ThemeColor.text).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(10).frame(width: 250)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.radius))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.accent, lineWidth: 1.5))
+        .padding(Space.m).frame(width: 250)
+        .background(ThemeColor.raised, in: BoardView.cardShape)
+        .overlay(BoardView.cardShape.stroke(ThemeColor.accent, lineWidth: 1.5))
         .rotationEffect(.degrees(-2))
-        .padding(12)
+        .padding(Space.m)
     }
 }
 
 // MARK: overlays
+
+/// The dimmed ground behind a picker or the palette; a click on it closes what's open.
+private struct Scrim: View {
+    let dismiss: () -> Void
+    var body: some View {
+        Rectangle().fill(ThemeColor.bar.opacity(0.5)).ignoresSafeArea().onTapGesture(perform: dismiss).accessibilityHidden(true)
+    }
+}
 
 /// The S / P / L / D picker: a short list with the key that chooses each row.
 private struct PickerOverlay: View {
@@ -447,33 +461,34 @@ private struct PickerOverlay: View {
     var body: some View {
         if let kind = model.picker, let issue = model.selected {
             ZStack(alignment: .top) {
-                Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { model.picker = nil }
+                Scrim { model.picker = nil }
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text(model.title(of: kind)).font(.subheadline.weight(.semibold))
-                        Text(model.shortcut(of: kind)).font(.caption2.monospaced()).padding(.horizontal, 4).background(Theme.field, in: RoundedRectangle(cornerRadius: 3)).foregroundStyle(Theme.dim)
+                        Text(model.title(of: kind)).textRole(.headline)
+                        KeyHint(model.shortcut(of: kind))
                         Spacer()
-                        Text(issue.identifier).font(.caption).foregroundStyle(Theme.faint)
+                        Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                     }
-                    .padding(10)
-                    Divider().overlay(Theme.line)
+                    .padding(Space.m)
+                    Divider().overlay(ThemeColor.line)
                     let opts = model.options(kind, for: issue)
                     ForEach(Array(opts.enumerated()), id: \.element.id) { n, o in
-                        HStack(spacing: 8) {
+                        HStack(spacing: Space.s) {
                             Group { if let s = o.symbol { if let l = o.level { Image(systemName: s, variableValue: l) } else { Image(systemName: s) } } }.foregroundStyle(o.tint).frame(width: 18)
                             Text(o.title)
                             Spacer()
-                            if o.selected { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
-                            if let h = o.hint { Text(h).font(.caption.monospaced()).foregroundStyle(Theme.faint) }
+                            if o.selected { Image(systemName: "checkmark").foregroundStyle(ThemeColor.accent) }
+                            if let h = o.hint { Text(h).textRole(.figureSmall).foregroundStyle(ThemeColor.faint) }
                         }
-                        .padding(.horizontal, 10).frame(height: 30)
-                        .background(n == model.pickerIndex ? Theme.raised : Color.clear)
+                        .padding(.horizontal, Space.m).frame(height: 30)
+                        .background(ThemeColor.raised.opacity(n == model.pickerIndex ? 1 : 0))
                         .contentShape(Rectangle())
                         .onTapGesture { model.choose(o) }
                     }
                 }
-                .frame(width: 280).background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.line))
+                .frame(width: 280).background(ThemeColor.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).stroke(ThemeColor.line))
                 .padding(.top, 120)
             }
         }
@@ -491,42 +506,43 @@ private struct PaletteView: View {
     var body: some View {
         let results = Palette.rank(items, query: query)
         ZStack(alignment: .top) {
-            Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { model.palette = false }
+            Scrim { model.palette = false }
             VStack(spacing: 0) {
                 HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.faint)
+                    Image(systemName: "magnifyingglass").foregroundStyle(ThemeColor.faint).accessibilityHidden(true)
                     TextField("Jump to an issue, project, label or run a command", text: $query).textFieldStyle(.plain).font(.title3).focused($focused)
                         .onSubmit { run(results) }
                         .onKeyPress(.upArrow) { index = max(index - 1, 0); return .handled }
                         .onKeyPress(.downArrow) { index = min(index + 1, max(results.count - 1, 0)); return .handled }
                         .onKeyPress(.escape) { model.palette = false; return .handled }
                 }
-                .padding(12)
-                Divider().overlay(Theme.line)
+                .padding(Space.m)
+                Divider().overlay(ThemeColor.line)
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(Array(results.enumerated()), id: \.element.id) { n, r in
-                                HStack(spacing: 10) {
-                                    Image(systemName: r.symbol).foregroundStyle(r.kind == .action ? Theme.accent : Theme.dim).frame(width: 18)
+                                HStack(spacing: Space.m) {
+                                    Image(systemName: r.symbol).foregroundStyle(r.kind == .action ? ThemeColor.accent : ThemeColor.dim).frame(width: 18)
                                     Text(r.title).lineLimit(1)
                                     Spacer()
-                                    Text(r.subtitle).font(.caption).foregroundStyle(Theme.faint)
+                                    Text(r.subtitle).textRole(.caption).foregroundStyle(ThemeColor.faint)
                                 }
-                                .padding(.horizontal, 12).frame(height: 32)
-                                .background(n == index ? Theme.raised : Color.clear)
+                                .padding(.horizontal, Space.m).frame(height: 32)
+                                .background(ThemeColor.raised.opacity(n == index ? 1 : 0))
                                 .contentShape(Rectangle()).id(r.id)
                                 .onTapGesture { index = n; run(results) }
                             }
-                            if results.isEmpty { Text("No matches").foregroundStyle(Theme.faint).padding(20) }
+                            if results.isEmpty { Text("No matches").foregroundStyle(ThemeColor.dim).padding(Space.xl) }
                         }
                     }
                     .frame(maxHeight: 340)
                     .onChange(of: index) { _, n in if results.indices.contains(n) { proxy.scrollTo(results[n].id) } }
                 }
             }
-            .frame(width: 560).background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.line))
+            .frame(width: 560).background(ThemeColor.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).stroke(ThemeColor.line))
             .padding(.top, 90)
         }
         .onAppear { items = model.paletteItems(); focused = true }

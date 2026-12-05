@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import LedgerCore
 import Observation
+import SharedUI
 
 public enum Scope: Hashable, Sendable {
     case inbox, today, cycle(String?), all, projects, project(String), label(String), view(String)
@@ -308,7 +309,7 @@ public final class LedgerModel {
     public func createLabel(_ name: String) {
         let n = name.trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { return }
-        _ = try? ledger.putLabel(name: n, color: Theme.swatches[labels.count % Theme.swatches.count]); localEdit()
+        _ = try? ledger.putLabel(name: n, color: StoredColor.swatches[labels.count % StoredColor.swatches.count]); localEdit()
     }
 
     public func updateLabel(_ id: String, name: String? = nil, color: String? = nil) {
@@ -355,7 +356,7 @@ public final class LedgerModel {
         if transport == nil { return "Not synced: set up the hub in Settings" }
         if syncing { return "Syncing…" }
         if let e = syncError { return "Sync failed: \(e)" }
-        return lastSync.map { "Synced \(Format.ago($0))" } ?? "Not synced yet"
+        return lastSync.map { "Synced \(DisplayFormat.ago($0))" } ?? "Not synced yet"
     }
 
     public func localEdit() {

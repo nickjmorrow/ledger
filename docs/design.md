@@ -43,7 +43,7 @@ create / update / delete issue; set status (stamps completedAt, canceledAt, star
 
 ## App
 
-Mac: sidebar (Inbox, Current Cycle, All Issues, Views), list and board (columns hidden, shown and reordered per screen), detail pane, ⌘K; labels are managed in Settings. iPhone: tabs (Inbox, Current Cycle, All Issues), list, detail sheet, quick add. Single-key shortcuts as in Linear, active when no text field has focus: C create, S status, P priority, L label, D due date, J/K move, / search. Vault look (warm graphite and ivory, a gold-leaf accent used sparingly, New York serif titles, monospaced figures, 3pt corners; see `UI/Sources/LedgerUI/Theme.swift`).
+Mac: sidebar (Inbox, Current Cycle, All Issues, Views), list and board (columns hidden, shown and reordered per screen), detail pane, ⌘K; labels are managed in Settings. iPhone: tabs (Inbox, Current Cycle, All Issues), list, detail sheet, quick add. Single-key shortcuts as in Linear, active when no text field has focus: C create, S status, P priority, L label, D due date, J/K move, / search. Vault look (warm graphite and ivory, a gold-leaf accent used sparingly, New York serif titles, monospaced figures). Its values are SharedUI's `SharedTheme.ledger` (github.com/nickjmorrow/shared-ui), set at each root with `.sharedTheme(.ledger)`; views take colors, type, spacing and radii from SharedUI's tokens, and `UI/Sources/LedgerUI/Theme.swift` holds only what is Ledger's own (label and project colors, the status and priority glyphs).
 
 ## Claude
 
