@@ -14,29 +14,13 @@ public enum StoredColor {
 }
 
 extension Color {
-    /// A theme color as a plain `Color`, for the few places drawn outside the view's environment (the window toolbar,
-    /// swipe actions, bar buttons, a list's separators), where `ThemeColor` would read SharedUI's default theme.
-    static func ledger(_ role: ColorRole) -> Color { SharedTheme.ledger.color(role) }
-
     /// A color the user picked for a label or project, stored as "#rrggbb"; anything unreadable draws as dim text.
     static func stored(_ hex: String) -> Color {
-        let s = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
-        guard s.count == 6, let value = UInt32(s, radix: 16) else { return .ledger(.dim) }
-        #if canImport(UIKit)
-        return Color(uiColor: RGB(value).platformColor)
-        #else
-        return Color(nsColor: RGB(value).platformColor)
-        #endif
+        RGB(hex: hex)?.color ?? SharedTheme.ledger.color(.dim)
     }
 }
 
 extension View {
-    /// Group, column and window names: the theme's title face (New York) at the size of the text around it.
-    /// SharedUI's own title roles (`.title`, `.display`) are for a screen's one large title.
-    func headingFont(_ style: Font.TextStyle) -> some View {
-        font(.system(style, design: TextRole.title.design(in: .ledger), weight: .semibold))
-    }
-
     /// A sheet's or the Settings window's root on the Mac, where a new window doesn't take the main window's theme.
     func windowTheme() -> some View {
         #if os(macOS)

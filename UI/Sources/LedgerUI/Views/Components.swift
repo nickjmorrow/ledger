@@ -2,18 +2,6 @@ import LedgerCore
 import SharedUI
 import SwiftUI
 
-/// A label's name in the color the user gave it. Drawn to SharedUI's `Chip` measures; `Chip` itself only takes the
-/// theme's tones, and a label's color is data.
-struct LabelChip: View {
-    let label: LedgerCore.Label
-    var body: some View {
-        let c = Color.stored(label.color)
-        Text(label.name).font(.caption.weight(.semibold)).lineLimit(1)
-            .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
-            .foregroundStyle(c).background(c.opacity(0.16), in: Capsule())
-    }
-}
-
 struct IssueRow: View {
     @Environment(LedgerModel.self) private var model
     let issue: Issue
@@ -26,7 +14,7 @@ struct IssueRow: View {
         let kids = model.children(of: issue.id)
         let overdue = Format.isOverdue(issue)
         let meta = HStack(spacing: Space.s) {
-            ForEach(chips.prefix(3)) { LabelChip(label: $0) }
+            ForEach(chips.prefix(3)) { Chip($0.name, color: .stored($0.color)) }
             if chips.count > 3 { Text("+\(chips.count - 3)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint) }
             if let project {
                 HStack(spacing: Space.xs) { Circle().fill(Color.stored(project.color)).frame(width: 6, height: 6).accessibilityHidden(true); Text(project.name).lineLimit(1) }
@@ -142,7 +130,7 @@ struct GroupHeader: View {
         HStack(spacing: Space.s) {
             Image(systemName: model.collapsed.contains(group.status) ? "chevron.right" : "chevron.down").textRole(.caption).foregroundStyle(ThemeColor.faint).frame(width: 12).accessibilityHidden(true)
             StatusGlyph(status: group.status)
-            Text(group.status.title).headingFont(.subheadline).foregroundStyle(ThemeColor.text)
+            Text(group.status.title).titleFace(.subheadline).foregroundStyle(ThemeColor.text)
             Text("\(group.issues.count)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
             Spacer()
             #if os(macOS)

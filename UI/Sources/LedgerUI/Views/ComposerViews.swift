@@ -13,7 +13,7 @@ private struct ParsedChips: View {
             if let p = parsed.priority { chip(Priority(rawValue: p)?.title ?? "", .priority) }
             if let d = parsed.due { chip(Format.due(d), .due) }
             if let r = parsed.recurrence { chip("Every \(r.interval == 1 ? "" : "\(r.interval) ")\(r.every.rawValue)\(r.interval == 1 ? "" : "s")", .repeats) }
-            ForEach(parsed.labelIds, id: \.self) { id in if let l = model.label(id) { LabelChip(label: l) } }
+            ForEach(parsed.labelIds, id: \.self) { id in if let l = model.label(id) { Chip(l.name, color: .stored(l.color)) } }
         }
     }
 

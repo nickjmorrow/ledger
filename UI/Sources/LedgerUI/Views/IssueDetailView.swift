@@ -132,7 +132,7 @@ private struct DetailBody: View {
             #endif
         } label: {
             if mine.isEmpty { Text("None").foregroundStyle(ThemeColor.faint) }
-            else { HStack(spacing: Space.xs) { ForEach(mine) { LabelChip(label: $0) } } }
+            else { HStack(spacing: Space.xs) { ForEach(mine) { Chip($0.name, color: .stored($0.color)) } } }
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
     }

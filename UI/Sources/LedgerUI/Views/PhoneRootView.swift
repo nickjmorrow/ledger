@@ -22,7 +22,7 @@ public struct PhoneRootView: View {
             Button { model.compose(status: .inbox) } label: {
                 Image(systemName: "plus").font(.title2.weight(.semibold)).foregroundStyle(ThemeColor.onAccent)
                     .frame(width: 56, height: 56).background(ThemeColor.accent, in: Circle())
-                    .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+                    .shadow(color: ThemeOverlay.shadowColor, radius: 6, y: 3)
             }
             .buttonStyle(.pressable)
             .padding(.trailing, Space.l).padding(.bottom, 66)
@@ -65,7 +65,7 @@ private struct PhonePage: View {
         .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { openSettings() } label: { Image(systemName: model.syncError == nil ? "gearshape" : "exclamationmark.triangle").foregroundStyle(Color.ledger(model.syncError == nil ? .dim : .danger)) }
+                Button { openSettings() } label: { Image(systemName: model.syncError == nil ? "gearshape" : "exclamationmark.triangle").foregroundStyle(SharedTheme.ledger.color(model.syncError == nil ? .dim : .danger)) }
                     .accessibilityLabel(model.syncError == nil ? "Settings" : "Settings, sync has a problem")
             }
         }
@@ -104,13 +104,13 @@ private struct PhoneList: View {
                     if scope == .inbox || !model.collapsed.contains(g.status) {
                         ForEach(g.issues) { i in
                             NavigationLink(value: i.id) { IssueRow(issue: i, compact: true) }
-                                .listRowBackground(ThemeColor.background.view).listRowSeparatorTint(.ledger(.line))
+                                .listRowBackground(ThemeColor.background.view).listRowSeparatorTint(SharedTheme.ledger.color(.line))
                                 .swipeActions(edge: .leading) {
-                                    Button { model.setStatus(i, .done) } label: { SwiftUI.Label("Done", systemImage: "checkmark") }.tint(Color.ledger(.done))
+                                    Button { model.setStatus(i, .done) } label: { SwiftUI.Label("Done", systemImage: "checkmark") }.tint(SharedTheme.ledger.color(.done))
                                 }
                                 .swipeActions(edge: .trailing) {
                                     Button(role: .destructive) { model.delete(i) } label: { SwiftUI.Label("Delete", systemImage: "trash") }
-                                    Button { model.setStatus(i, .canceled) } label: { SwiftUI.Label("Cancel", systemImage: "xmark") }.tint(Color.ledger(.faint))
+                                    Button { model.setStatus(i, .canceled) } label: { SwiftUI.Label("Cancel", systemImage: "xmark") }.tint(SharedTheme.ledger.color(.faint))
                                 }
                         }
                     }
@@ -169,7 +169,7 @@ private struct PhoneProjects: View {
                     }
                 }
                 .listRowBackground(ThemeColor.background.view)
-                .swipeActions { Button("Edit") { editing = p }.tint(Color.ledger(.info)) }
+                .swipeActions { Button("Edit") { editing = p }.tint(SharedTheme.ledger.color(.info)) }
             }
             if model.projects.isEmpty {
                 EmptyState("No projects yet", systemImage: "folder", message: "Tap + to group issues under a project.")

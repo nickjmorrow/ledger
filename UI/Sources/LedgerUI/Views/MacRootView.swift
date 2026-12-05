@@ -34,7 +34,7 @@ public struct MacRootView: View {
         } message: { Text(model.error ?? "") }
         .sharedTheme(.ledger)
         .toolbar(removing: .title)
-        .toolbarBackground(Color.ledger(.bar), for: .windowToolbar)
+        .toolbarBackground(SharedTheme.ledger.color(.bar), for: .windowToolbar)
         .onAppear {
             keys.install(model); model.start()
             // The search field would otherwise take focus at launch, which turns the single-key shortcuts off.
@@ -160,7 +160,7 @@ private struct Content: View {
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 HStack(spacing: Space.s) {
-                    Text(model.title).headingFont(.title3)
+                    Text(model.title).textRole(.titleSmall)
                     Text("\(model.visible.count)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                 }
                 .fixedSize()
@@ -272,7 +272,7 @@ private struct BoardView: View {
             let g = group
             VStack(spacing: Space.s) {
                 HStack(spacing: Space.s) {
-                    StatusGlyph(status: g.status); Text(g.status.title).headingFont(.body)
+                    StatusGlyph(status: g.status); Text(g.status.title).titleFace(.body)
                     Text("\(g.issues.count)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                     Spacer()
                     Menu { ColumnMenu(status: g.status, columns: columns) } label: { Image(systemName: "ellipsis") }
@@ -358,7 +358,7 @@ private struct BoardView: View {
                 }
                 Text(issue.title).textRole(.secondary).foregroundStyle(issue.status.isClosed ? ThemeColor.dim : ThemeColor.text).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: Space.xs) {
-                    ForEach(issue.labels.compactMap { model.label($0) }.prefix(3)) { LabelChip(label: $0) }
+                    ForEach(issue.labels.compactMap { model.label($0) }.prefix(3)) { Chip($0.name, color: .stored($0.color)) }
                     Spacer()
                     if let d = issue.dueDate { Text(Format.due(d)).textRole(.figureSmall).foregroundStyle(Format.isOverdue(issue) ? ThemeColor.danger : ThemeColor.dim) }
                 }

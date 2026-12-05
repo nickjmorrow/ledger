@@ -28,7 +28,7 @@ struct ProjectsView: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu { Button("Edit") { editing = p }; Button("Delete", role: .destructive) { model.deleteProject(p.id) } }
-                .swipeActions { Button("Edit") { editing = p }.tint(Color.ledger(.info)) }
+                .swipeActions { Button("Edit") { editing = p }.tint(SharedTheme.ledger.color(.info)) }
                 .listRowBackground(ThemeColor.background.view)
             }
             if model.projects.isEmpty {
