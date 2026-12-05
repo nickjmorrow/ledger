@@ -34,7 +34,7 @@ extension LedgerModel {
             }
         case .label:
             return labels.enumerated().map { n, l in
-                PickerOption(id: l.id, title: l.name, symbol: "circle.fill", tint: Color(hexString: l.color), selected: i.labels.contains(l.id), hint: n < 9 ? "\(n + 1)" : nil, keepsOpen: true) { self.toggleLabel(i, l.id) }
+                PickerOption(id: l.id, title: l.name, symbol: "circle.fill", tint: Color.stored(l.color), selected: i.labels.contains(l.id), hint: n < 9 ? "\(n + 1)" : nil, keepsOpen: true) { self.toggleLabel(i, l.id) }
             }
         case .due:
             let cal = Calendar.current, now = Date()

@@ -149,7 +149,7 @@ private struct PhoneProjects: View {
                     ProjectIssues(project: p)
                 } label: {
                     HStack(spacing: 10) {
-                        Circle().fill(Color(hexString: p.color)).frame(width: 10, height: 10)
+                        Circle().fill(Color.stored(p.color)).frame(width: 10, height: 10)
                         Text(p.name)
                         Spacer()
                         let c = model.projectCounts(p.id)

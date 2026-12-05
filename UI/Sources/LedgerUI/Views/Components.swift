@@ -4,7 +4,7 @@ import SwiftUI
 struct LabelChip: View {
     let label: LedgerCore.Label
     var body: some View {
-        let c = Color(hexString: label.color)
+        let c = Color.stored(label.color)
         Text(label.name).font(.caption2).lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .foregroundStyle(c).background(c.opacity(0.16), in: Capsule())
@@ -26,7 +26,7 @@ struct IssueRow: View {
             ForEach(chips.prefix(3)) { LabelChip(label: $0) }
             if chips.count > 3 { Text("+\(chips.count - 3)").font(.caption2).foregroundStyle(Theme.faint) }
             if let project {
-                HStack(spacing: 3) { Circle().fill(Color(hexString: project.color)).frame(width: 6, height: 6); Text(project.name).lineLimit(1) }
+                HStack(spacing: 3) { Circle().fill(Color.stored(project.color)).frame(width: 6, height: 6); Text(project.name).lineLimit(1) }
                     .font(.caption).foregroundStyle(Theme.dim)
             }
             if !kids.isEmpty {

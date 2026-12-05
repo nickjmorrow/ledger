@@ -82,6 +82,7 @@ struct NewIssueView: View {
         .frame(width: 560)
         #endif
         .background(Theme.bar)
+        .windowTheme()
         .onAppear { focused = true }
     }
 
@@ -145,7 +146,7 @@ struct ProjectEditor: View {
             TextField("Description", text: $notes, axis: .vertical).textFieldStyle(.roundedBorder).lineLimit(2...5)
             HStack {
                 ForEach(Theme.swatches, id: \.self) { c in
-                    Circle().fill(Color(hexString: c)).frame(width: 20, height: 20)
+                    Circle().fill(Color.stored(c)).frame(width: 20, height: 20)
                         .overlay { if c == color { Circle().stroke(Theme.text, lineWidth: 2).padding(-3) } }
                         .onTapGesture { color = c }
                 }
@@ -163,6 +164,7 @@ struct ProjectEditor: View {
             }
         }
         .padding(16).frame(minWidth: 320).background(Theme.bar)
+        .windowTheme()
         .onAppear {
             if let project { name = project.name; color = project.color; notes = project.description; status = project.status }
         }
@@ -207,6 +209,7 @@ public struct SettingsView: View {
         #if os(macOS)
         .frame(width: 460)
         #endif
+        .windowTheme()
         .onAppear(perform: load)
     }
 
@@ -246,7 +249,7 @@ private struct LabelRow: View {
                 ForEach(Theme.swatches, id: \.self) { hex in
                     Button { model.updateLabel(label.id, color: hex) } label: { Text(hex == label.color ? "✓ \(hex)" : hex) }
                 }
-            } label: { Circle().fill(Color(hexString: label.color)).frame(width: 12, height: 12) }
+            } label: { Circle().fill(Color.stored(label.color)).frame(width: 12, height: 12) }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Colour")
             TextField("Name", text: $name).onSubmit { model.updateLabel(label.id, name: name) }
             Button(role: .destructive) { model.deleteLabel(label.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Delete label")

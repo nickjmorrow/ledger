@@ -142,7 +142,7 @@ private struct DetailBody: View {
             ForEach(model.projects) { p in Button("\(issue.projectId == p.id ? "✓ " : "")\(p.name)") { model.setProject(issue, p.id) } }
         } label: {
             if let p = model.project(issue.projectId) {
-                HStack(spacing: 4) { Circle().fill(Color(hexString: p.color)).frame(width: 8, height: 8); Text(p.name).foregroundStyle(Theme.text) }
+                HStack(spacing: 4) { Circle().fill(Color.stored(p.color)).frame(width: 8, height: 8); Text(p.name).foregroundStyle(Theme.text) }
             } else { Text("None").foregroundStyle(Theme.faint) }
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()

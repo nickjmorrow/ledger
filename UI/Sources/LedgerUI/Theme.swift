@@ -1,28 +1,30 @@
 import LedgerCore
+import SharedUI
 import SwiftUI
 
-/// Vault: warm graphite and ivory, with gold leaf used sparingly, like engraving. Serif titles, monospaced figures,
-/// tight corners. Meant to feel weighty and lasting: a bank, a church and a gym. Dark only.
+/// Vault: warm graphite and ivory, with gold leaf used sparingly, like engraving. Serif titles, monospaced figures.
+/// Meant to feel weighty and lasting: a bank, a church and a gym. Dark only. The values live in SharedUI's
+/// `SharedTheme.ledger`; these names pass them through for code that needs a plain `Color`.
 public enum Theme {
-    public static let background = Color(hex: 0x141210)   // content
-    public static let bar = Color(hex: 0x0f0d0b)          // sidebar, bars, sheets
-    public static let card = Color(hex: 0x1c1a17)         // cards, inputs
-    public static let field = Color(hex: 0x221f1b)
-    public static let raised = Color(hex: 0x2a2621)       // selected and hovered rows
-    public static let line = Color(hex: 0x38322a)         // hairline rules
+    private static let shared = SharedTheme.ledger
 
-    public static let text = Color(hex: 0xede5d4)         // ivory
-    public static let dim = Color(hex: 0xb7ad9a)
-    public static let faint = Color(hex: 0x8c8371)
+    public static let background = shared.color(.background)   // content
+    public static let bar = shared.color(.bar)                 // sidebar, bars, sheets
+    public static let card = shared.color(.card)               // cards, inputs
+    public static let field = shared.color(.field)
+    public static let raised = shared.color(.raised)           // selected and hovered rows
+    public static let line = shared.color(.line)               // hairline rules
 
-    public static let accent = Color(hex: 0xc9a55a)       // gold leaf: selection, progress, drop targets, Today
-    public static let red = Color(hex: 0xd47c68)
-    public static let green = Color(hex: 0x8fb68a)
-    public static let blue = Color(hex: 0x90a8ca)
-    public static let magenta = Color(hex: 0xb98ca9)
-    public static let cyan = Color(hex: 0x80b1ad)
-    public static let orange = Color(hex: 0xd39a5e)
-    public static let yellow = Color(hex: 0xd6bf72)
+    public static let text = shared.color(.text)               // ivory
+    public static let dim = shared.color(.dim)
+    public static let faint = shared.color(.faint)
+
+    public static let accent = shared.color(.accent)           // gold leaf: selection, progress, drop targets, Today
+    public static let red = shared.color(.danger)
+    public static let green = shared.color(.done)
+    public static let blue = shared.color(.info)
+    public static let orange = shared.color(.warning)
+    public static let yellow = shared.color(.accentBright)
 
     /// Swatches offered for projects and new labels.
     public static let swatches: [String] = ["#c9a55a", "#d39a5e", "#d47c68", "#b98ca9", "#90a8ca", "#80b1ad", "#8fb68a", "#d6bf72", "#b7ad9a"]
@@ -38,21 +40,29 @@ public enum Theme {
 extension View {
     /// Section labels: small letter-spaced capitals.
     func caps() -> some View { font(.caption2.weight(.semibold)).textCase(.uppercase).tracking(1.4).foregroundStyle(Theme.faint) }
+
+    /// A sheet's or the Settings window's root on the Mac, where a new window doesn't take the main window's theme.
+    func windowTheme() -> some View {
+        #if os(macOS)
+        sharedTheme(.ledger)
+        #else
+        self
+        #endif
+    }
 }
 
 extension Color {
-    init(hex: UInt32) {
-        self.init(red: Double((hex >> 16) & 0xff) / 255, green: Double((hex >> 8) & 0xff) / 255, blue: Double(hex & 0xff) / 255)
+    /// A color the user picked for a label or project, stored as "#rrggbb". Data, not part of the theme;
+    /// anything unreadable draws as dim text.
+    static func stored(_ hex: String) -> Color {
+        let s = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
+        guard s.count == 6, let value = UInt32(s, radix: 16) else { return Theme.dim }
+        #if canImport(UIKit)
+        return Color(uiColor: RGB(value).platformColor)
+        #else
+        return Color(nsColor: RGB(value).platformColor)
+        #endif
     }
-
-    /// "#rrggbb" as stored on labels and projects; falls back to dim text.
-    init(hexString: String) {
-        let s = hexString.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
-        self = UInt32(s, radix: 16).flatMap { s.count == 6 ? Color(hex: $0) : nil } ?? Theme.dim
-    }
-
-    /// A color the user picked for a label or project, stored as "#rrggbb". Data, not part of the theme.
-    static func stored(_ hex: String) -> Color { Color(hexString: hex) }
 }
 
 extension Status {

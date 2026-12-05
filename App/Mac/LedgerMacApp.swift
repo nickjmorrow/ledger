@@ -15,6 +15,6 @@ struct LedgerMacApp: App {
         }
         .defaultSize(width: 1180, height: 800)
         .commands { LedgerCommands(model: model) }
-        Settings { SettingsView().environment(model).preferredColorScheme(.dark) }
+        Settings { SettingsView().environment(model) }
     }
 }
