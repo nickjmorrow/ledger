@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ledger — Current Cycle &amp; Issue Detail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Ledger SharedUI Color Roles — Crisp Daylight Direction */
+      --color-background: #F7F7F7;
+      --color-bar: #FAFAFA;
+      --color-card: #FFFFFF;
+      --color-field: #EFEFEF;
+      --color-raised: #E6E6E6;
+      --color-line: #E0E0E0;
+      --color-text: #111111;
+      --color-dim: #595959;
+      --color-faint: #767676;
+      --color-accent: #B8862D;
+      --color-accent-bright: #D4A24E;
+      --color-on-accent: #FFFFFF;
+
+      /* Status-only colors (4.5:1+ on #FFFFFF) */
+      --color-done: #2E7D32;
+      --color-danger: #C62828;
+      --color-warning: #B25E09;
+      --color-info: #0277BD;
+      --color-record: #B8862D;
+
+      /* Extra named colors for label categories */
+      --color-label-errands: #5E5CE6;
+      --color-label-work: #0277BD;
+      --color-label-home: #9C4221;
+      --color-label-outdoors: #2E7D32;
+
+      /* Presentation canvas */
+      --canvas-bg: #000000;
+      --bezel-bg: #1C1C1E;
+      --bezel-ring: #3A3A3C;
+
+      /* Spacing scale (pt/px) */
+      --space-xxs: 2px;
+      --space-xs: 4px;
+      --space-s: 8px;
+      --space-m: 12px;
+      --space-l: 16px;
+      --space-xl: 24px;
+      --space-xxl: 32px;
+
+      /* Radii (pt/px) */
+      --radius-xxs: 2px;
+      --radius-xs: 4px;
+      --radius-small: 6px;
+      --radius-control: 10px;
+      --radius-card: 12px;
+      --radius-sheet: 20px;
+      --radius-widget: 22px;
+      --radius-capsule: 9999px;
+
+      /* Typography */
+      --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+      /* Motion */
+      --motion-press: 150ms cubic-bezier(0.2, 0, 0, 1);
+      --motion-standard: 280ms cubic-bezier(0.2, 0, 0, 1);
+      --motion-settle: 400ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--canvas-bg);
+      color: #E8E8E5;
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-xxl) var(--space-l);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Stage */
+    .stage {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 40px;
+      justify-content: center;
+      align-items: flex-start;
+      max-width: 920px;
+      width: 100%;
+    }
+
+    .device-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-m);
+    }
+
+    .device-caption {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #888888;
+    }
+
+    /* iPhone 15 Pro Frame */
+    .iphone-frame {
+      width: 390px;
+      aspect-ratio: 390 / 844;
+      background-color: var(--color-background);
+      border-radius: 52px;
+      border: 7px solid var(--bezel-bg);
+      outline: 2px solid var(--bezel-ring);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      color: var(--color-text);
+      box-shadow: 0 32px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Dynamic Island & Status Bar */
+    .status-bar {
+      height: 50px;
+      padding: 14px var(--space-xl) 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--color-background);
+      position: relative;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .status-time {
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-text);
+    }
+
+    .dynamic-island {
+      position: absolute;
+      left: 50%;
+      top: 11px;
+      transform: translateX(-50%);
+      width: 114px;
+      height: 32px;
+      background: #000000;
+      border-radius: var(--radius-capsule);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--color-text);
+    }
+
+    /* Screen Scroll Area */
+    .screen-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--space-s) var(--space-l) 96px;
+      scrollbar-width: none;
+    }
+    .screen-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Cycle Header */
+    .cycle-header {
+      margin-bottom: var(--space-xl);
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--space-xs);
+    }
+
+    .screen-title {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--color-text);
+    }
+
+    .quick-add-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-capsule);
+      border: none;
+      background: transparent;
+      color: var(--color-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background var(--motion-press), transform var(--motion-press);
+      margin-right: -10px;
+    }
+
+    .quick-add-btn:hover {
+      background: var(--color-field);
+    }
+
+    .quick-add-btn:active {
+      transform: scale(0.94);
+    }
+
+    .cycle-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--space-s);
+    }
+
+    .cycle-dates {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-dim);
+    }
+
+    .cycle-count {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-dim);
+    }
+
+    /* ProgressLine */
+    .progress-line {
+      width: 100%;
+      height: 3px;
+      background: var(--color-line);
+      border-radius: var(--radius-capsule);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 38.88%; /* 7 of 18 */
+      background: var(--color-accent-bright);
+      border-radius: var(--radius-capsule);
+      transition: width var(--motion-settle);
+    }
+
+    /* SectionLabel */
+    .issue-group {
+      margin-bottom: var(--space-xl);
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-dim);
+      margin-bottom: var(--space-s);
+      padding: 0 var(--space-xs);
+    }
+
+    /* Card + List Rows */
+    .card {
+      background: var(--color-card);
+      border-radius: var(--radius-card);
+      border: 1px solid var(--color-line);
+      overflow: hidden;
+    }
+
+    .issue-row {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-m);
+      padding: var(--space-m) var(--space-l);
+      min-height: 44px;
+      background: var(--color-card);
+      border-bottom: 1px solid var(--color-line);
+      cursor: pointer;
+      transition: background var(--motion-press);
+      text-align: left;
+      width: 100%;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      font-family: inherit;
+    }
+
+    .issue-row:last-child {
+      border-bottom: none;
+    }
+
+    .issue-row:hover {
+      background: var(--color-bar);
+    }
+
+    .issue-row:active {
+      background: var(--color-raised);
+    }
+
+    .status-glyph {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .issue-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .issue-title {
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--color-text);
+      margin-bottom: var(--space-xs);
+    }
+
+    .issue-row.is-done .issue-title {
+      color: var(--color-dim);
+      text-decoration: line-through;
+      text-decoration-color: var(--color-faint);
+    }
+
+    .issue-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-s);
+    }
+
+    .issue-id {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-faint);
+    }
+
+    .priority-glyph {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Chip */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 var(--space-s);
+      border-radius: var(--radius-capsule);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      background: var(--color-field);
+      color: var(--color-dim);
+    }
+
+    .chip--errands {
+      background: rgba(94, 92, 230, 0.12);
+      color: #4341B8;
+    }
+
+    .chip--work {
+      background: rgba(2, 119, 189, 0.12);
+      color: #01579B;
+    }
+
+    .chip--home {
+      background: rgba(156, 66, 33, 0.12);
+      color: #823418;
+    }
+
+    .chip--outdoors {
+      background: rgba(46, 125, 50, 0.12);
+      color: #1F5B23;
+    }
+
+    .due-text {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--color-dim);
+      margin-left: auto;
+    }
+
+    .due-text.is-urgent {
+      color: var(--color-danger);
+      font-weight: 600;
+    }
+
+    /* Tab Bar */
+    .tab-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 82px;
+      padding: var(--space-s) var(--space-l) var(--space-l);
+      background: rgba(250, 250, 250, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--color-line);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-around;
+      z-index: 20;
+    }
+
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 72px;
+      min-height: 44px;
+      background: transparent;
+      border: none;
+      color: var(--color-faint);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color var(--motion-press);
+    }
+
+    .tab-item.is-active {
+      color: var(--color-accent);
+    }
+
+    /* Home Indicator */
+    .home-indicator {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 134px;
+      height: 5px;
+      background: var(--color-text);
+      border-radius: var(--radius-capsule);
+      opacity: 0.2;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    /* ==========================================
+       ISSUE DETAIL SHEET (Second iPhone)
+       ========================================== */
+    .dimmed-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.36);
+      z-index: 25;
+    }
+
+    .detail-sheet {
+      position: absolute;
+      top: 64px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--color-bar);
+      border-top-left-radius: var(--radius-sheet);
+      border-top-right-radius: var(--radius-sheet);
+      z-index: 28;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.14);
+      overflow: hidden;
+    }
+
+    .sheet-grabber-wrap {
+      padding: var(--space-s) 0 var(--space-xs);
+      display: flex;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sheet-grabber {
+      width: 36px;
+      height: 4px;
+      border-radius: var(--radius-capsule);
+      background: var(--color-line);
+    }
+
+    .sheet-header {
+      padding: var(--space-xs) var(--space-l) var(--space-m);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--color-line);
+      flex-shrink: 0;
+    }
+
+    .sheet-id-badge {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-dim);
+    }
+
+    .sheet-close-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-capsule);
+      background: var(--color-field);
+      border: none;
+      color: var(--color-dim);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .sheet-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--space-l) var(--space-l) var(--space-xxl);
+      scrollbar-width: none;
+    }
+    .sheet-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .sheet-title {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--color-text);
+      margin-bottom: var(--space-m);
+    }
+
+    .sheet-description {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--color-dim);
+      margin-bottom: var(--space-xl);
+    }
+
+    .sheet-description p + p {
+      margin-top: var(--space-m);
+    }
+
+    .sheet-description code {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      background: var(--color-field);
+      padding: 1px 5px;
+      border-radius: var(--radius-xs);
+      color: var(--color-text);
+    }
+
+    /* Property Rows */
+    .prop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 44px;
+      padding: var(--space-s) var(--space-l);
+      background: var(--color-card);
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    .prop-row:last-child {
+      border-bottom: none;
+    }
+
+    .prop-label {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--color-dim);
+    }
+
+    .prop-value {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-s);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--color-text);
+    }
+
+    .prop-value--mono {
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    /* Sub-issues */
+    .subissue-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-m);
+      min-height: 44px;
+      padding: var(--space-s) var(--space-l);
+      background: var(--color-card);
+      border-bottom: 1px solid var(--color-line);
+      cursor: pointer;
+    }
+
+    .subissue-row:last-child {
+      border-bottom: none;
+    }
+
+    .subissue-title {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--color-text);
+      flex: 1;
+    }
+
+    .subissue-row.is-done .subissue-title {
+      color: var(--color-dim);
+      text-decoration: line-through;
+    }
+
+    .subissue-id {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--color-faint);
+    }
+
+    /* UndoToast */
+    .undo-toast {
+      position: fixed;
+      bottom: var(--space-xl);
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #1C1C1E;
+      color: #FFFFFF;
+      border: 1px solid #3A3A3C;
+      border-radius: var(--radius-capsule);
+      padding: var(--space-s) var(--space-l);
+      display: flex;
+      align-items: center;
+      gap: var(--space-m);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-standard), transform var(--motion-standard);
+      z-index: 100;
+    }
+
+    .undo-toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    @media (max-width: 860px) {
+      .stage {
+        gap: var(--space-xxl);
+      }
+      .iphone-frame {
+        width: 360px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="stage">
+    <!-- ==========================================
+         PHONE 1: CURRENT CYCLE
+         ========================================== -->
+    <section class="device-column" aria-label="Current Cycle screen">
+      <div class="iphone-frame">
+        <header class="status-bar">
+          <span class="status-time">9:41</span>
+          <div class="dynamic-island" aria-hidden="true"></div>
+          <div class="status-icons" aria-hidden="true">
+            <svg width="16" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg>
+            <svg width="15" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+            <svg width="22" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
+          </div>
+        </header>
+
+        <div class="screen-scroll">
+          <div class="cycle-header">
+            <div class="header-top">
+              <h1 class="screen-title">Current Cycle</h1>
+              <button class="quick-add-btn" type="button" aria-label="Quick add issue" onclick="showToast('Quick add opened')">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+            <div class="cycle-meta-row">
+              <span class="cycle-dates">Cycle 31 · Nov 30 – Dec 13</span>
+              <span class="cycle-count">7 of 18 done</span>
+            </div>
+            <div class="progress-line" role="progressbar" aria-valuenow="7" aria-valuemin="0" aria-valuemax="18">
+              <div class="progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- TODAY -->
+          <div class="issue-group">
+            <div class="section-label">
+              <span>Today</span>
+              <span>3</span>
+            </div>
+            <div class="card">
+              <button class="issue-row" type="button" onclick="showToast('Opened MOR-412')">
+                <span class="status-glyph" style="color: var(--color-warning);" aria-label="In progress">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Renew passport photos</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-412</span>
+                    <span class="priority-glyph" style="color: var(--color-warning);" title="High priority">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="6" y2="14"/><line x1="12" y1="18" x2="12" y2="9"/><line x1="18" y1="18" x2="18" y2="5"/></svg>
+                    </span>
+                    <span class="chip chip--errands">Errands</span>
+                    <span class="due-text">Due Dec 6</span>
+                  </div>
+                </div>
+              </button>
+
+              <button class="issue-row" type="button" onclick="showToast('Opened MOR-418')">
+                <span class="status-glyph" style="color: var(--color-info);" aria-label="In progress">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Write release notes for 2.3</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-418</span>
+                    <span class="priority-glyph" style="color: var(--color-info);" title="Medium priority">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="6" y2="14"/><line x1="12" y1="18" x2="12" y2="9"/><line x1="18" y1="18" x2="18" y2="18"/></svg>
+                    </span>
+                    <span class="chip chip--work">Work</span>
+                  </div>
+                </div>
+              </button>
+
+              <button class="issue-row" type="button" onclick="showToast('Opened MOR-420')">
+                <span class="status-glyph" style="color: var(--color-danger);" aria-label="Urgent">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Call the plumber about the kitchen sink</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-420</span>
+                    <span class="priority-glyph" style="color: var(--color-danger);" title="Urgent priority">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><line x1="12" y1="10" x2="12" y2="13"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </span>
+                    <span class="chip chip--home">Home</span>
+                    <span class="due-text is-urgent">Due today</span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- TODO -->
+          <div class="issue-group">
+            <div class="section-label">
+              <span>Todo</span>
+              <span>3</span>
+            </div>
+            <div class="card">
+              <button class="issue-row" type="button" onclick="showToast('Opened MOR-401')">
+                <span class="status-glyph" style="color: var(--color-faint);" aria-label="Todo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Plan weekend hike route</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-401</span>
+                    <span class="priority-glyph" style="color: var(--color-dim);" title="Low priority">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="6" y2="14"/></svg>
+                    </span>
+                    <span class="chip chip--outdoors">Outdoors</span>
+                  </div>
+                </div>
+              </button>
+
+              <button class="issue-row" type="button" onclick="showToast('Opened MOR-405')">
+                <span class="status-glyph" style="color: var(--color-faint);" aria-label="Todo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Replace bike chain</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-405</span>
+                    <span class="priority-glyph" style="color: var(--color-info);" title="Medium priority">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="6" y2="14"/><line x1="12" y1="18" x2="12" y2="9"/></svg>
+                    </span>
+                    <span class="chip chip--errands">Errands</span>
+                  </div>
+                </div>
+              </button>
+
+              <button class="issue-row" type="button" onclick="showToast('Opened MOR-409')">
+                <span class="status-glyph" style="color: var(--color-faint);" aria-label="Todo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Draft book club questions</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-409</span>
+                    <span class="priority-glyph" style="color: var(--color-faint);" title="No priority">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- INBOX -->
+          <div class="issue-group">
+            <div class="section-label">
+              <span>Inbox</span>
+              <span>2</span>
+            </div>
+            <div class="card">
+              <button class="issue-row" type="button" onclick="showToast('Opened MOR-421')">
+                <span class="status-glyph" style="color: var(--color-faint);" aria-label="Inbox">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3"><circle cx="12" cy="12" r="9"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Look into a standing desk</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-421</span>
+                    <span class="priority-glyph" style="color: var(--color-faint);" title="No priority">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </span>
+                  </div>
+                </div>
+              </button>
+
+              <button class="issue-row" type="button" onclick="showToast('Opened MOR-422')">
+                <span class="status-glyph" style="color: var(--color-faint);" aria-label="Inbox">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3"><circle cx="12" cy="12" r="9"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Back up photo library</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-422</span>
+                    <span class="priority-glyph" style="color: var(--color-warning);" title="High priority">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="6" y2="14"/><line x1="12" y1="18" x2="12" y2="9"/><line x1="18" y1="18" x2="18" y2="5"/></svg>
+                    </span>
+                    <span class="chip chip--home">Home</span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- DONE -->
+          <div class="issue-group">
+            <div class="section-label">
+              <span>Done</span>
+              <span>2</span>
+            </div>
+            <div class="card">
+              <button class="issue-row is-done" type="button" onclick="showToast('Opened MOR-398')">
+                <span class="status-glyph" style="color: var(--color-done);" aria-label="Done">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9.5"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Pay electricity bill</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-398</span>
+                  </div>
+                </div>
+              </button>
+
+              <button class="issue-row is-done" type="button" onclick="showToast('Opened MOR-399')">
+                <span class="status-glyph" style="color: var(--color-done);" aria-label="Done">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9.5"/></svg>
+                </span>
+                <div class="issue-body">
+                  <div class="issue-title">Book dentist cleaning</div>
+                  <div class="issue-meta">
+                    <span class="issue-id">MOR-399</span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <nav class="tab-bar" aria-label="Primary tabs">
+          <button class="tab-item" type="button" onclick="switchTab(this, 'Inbox')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+            <span>Inbox</span>
+          </button>
+          <button class="tab-item is-active" type="button" onclick="switchTab(this, 'Current Cycle')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+            <span>Current Cycle</span>
+          </button>
+          <button class="tab-item" type="button" onclick="switchTab(this, 'All Issues')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            <span>All Issues</span>
+          </button>
+        </nav>
+        <div class="home-indicator" aria-hidden="true"></div>
+      </div>
+      <span class="device-caption">Current Cycle</span>
+    </section>
+
+    <!-- ==========================================
+         PHONE 2: ISSUE DETAIL SHEET (MOR-418)
+         ========================================== -->
+    <section class="device-column" aria-label="Issue detail sheet for MOR-418">
+      <div class="iphone-frame">
+        <header class="status-bar" style="background: transparent;">
+          <span class="status-time">9:41</span>
+          <div class="dynamic-island" aria-hidden="true"></div>
+          <div class="status-icons" aria-hidden="true">
+            <svg width="16" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg>
+            <svg width="15" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+            <svg width="22" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
+          </div>
+        </header>
+
+        <div class="dimmed-backdrop" aria-hidden="true"></div>
+
+        <div class="detail-sheet" role="dialog" aria-labelledby="sheet-title-418">
+          <div class="sheet-grabber-wrap">
+            <div class="sheet-grabber"></div>
+          </div>
+
+          <div class="sheet-header">
+            <span class="sheet-id-badge">MOR-418</span>
+            <button class="sheet-close-btn" type="button" aria-label="Close sheet" onclick="showToast('Dismissed MOR-418')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div class="sheet-scroll">
+            <h2 class="sheet-title" id="sheet-title-418">Write release notes for 2.3</h2>
+
+            <div class="sheet-description">
+              <p>Summarize the new onboarding flow, the cycle planning changes, and the keyboard shortcuts added in <code>2.3</code>.</p>
+              <p>Call out the sync bug that was fixed for offline edits and link the migration guide before publishing.</p>
+            </div>
+
+            <div class="issue-group">
+              <div class="section-label"><span>Properties</span></div>
+              <div class="card">
+                <div class="prop-row">
+                  <span class="prop-label">Status</span>
+                  <span class="prop-value" style="color: var(--color-info);">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+                    Today
+                  </span>
+                </div>
+                <div class="prop-row">
+                  <span class="prop-label">Priority</span>
+                  <span class="prop-value">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-info)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="6" y2="14"/><line x1="12" y1="18" x2="12" y2="9"/></svg>
+                    Medium
+                  </span>
+                </div>
+                <div class="prop-row">
+                  <span class="prop-label">Labels</span>
+                  <span class="prop-value">
+                    <span class="chip chip--work">Work</span>
+                  </span>
+                </div>
+                <div class="prop-row">
+                  <span class="prop-label">Cycle</span>
+                  <span class="prop-value prop-value--mono">Cycle 31</span>
+                </div>
+                <div class="prop-row">
+                  <span class="prop-label">Due date</span>
+                  <span class="prop-value">Dec 10</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="issue-group" style="margin-bottom: 0;">
+              <div class="section-label">
+                <span>Sub-issues</span>
+                <span>1 of 2</span>
+              </div>
+              <div class="card">
+                <div class="subissue-row is-done" onclick="toggleSubissue(this)">
+                  <span class="status-glyph" style="color: var(--color-done); margin-top: 0;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9.5"/></svg>
+                  </span>
+                  <span class="subissue-title">Draft onboarding notes</span>
+                  <span class="subissue-id">MOR-418a</span>
+                </div>
+                <div class="subissue-row" onclick="toggleSubissue(this)">
+                  <span class="status-glyph" style="color: var(--color-faint); margin-top: 0;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>
+                  </span>
+                  <span class="subissue-title">Review cycle planning copy</span>
+                  <span class="subissue-id">MOR-418b</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="home-indicator" aria-hidden="true"></div>
+      </div>
+      <span class="device-caption">Issue Detail · MOR-418</span>
+    </section>
+  </main>
+
+  <div class="undo-toast" id="undo-toast" role="status" aria-live="polite">
+    <span id="toast-message">Action completed</span>
+  </div>
+
+  <script>
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('undo-toast');
+      const text = document.getElementById('toast-message');
+      text.textContent = msg;
+      toast.classList.add('is-visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('is-visible');
+      }, 2200);
+    }
+
+    function switchTab(btn, name) {
+      document.querySelectorAll('.tab-item').forEach(el => el.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      showToast('Switched to ' + name);
+    }
+
+    function toggleSubissue(row) {
+      row.classList.toggle('is-done');
+      const isDone = row.classList.contains('is-done');
+      const glyph = row.querySelector('.status-glyph');
+      glyph.style.color = isDone ? 'var(--color-done)' : 'var(--color-faint)';
+      glyph.innerHTML = isDone
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9.5"/></svg>'
+        : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>';
+    }
+  </script>
+</body>
+</html>

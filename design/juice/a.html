@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ledger — Personal Task Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Palette Tokens from SharedUI Ledger Theme */
+      --color-background: #141210;
+      --color-bar: #0F0D0B;
+      --color-card: #1C1A17;
+      --color-field: #221F1B;
+      --color-raised: #2A2621;
+      --color-line: #38322A;
+      --color-text: #EDE5D4;
+      --color-dim: #B7AD9A;
+      --color-faint: #8C8371;
+      --color-accent: #C9A55A;
+      --color-accent-bright: #D6BF72;
+      --color-on-accent: #0F0D0B;
+      --color-done: #8FB68A;
+      --color-danger: #D47C68;
+      --color-warning: #D39A5E;
+      --color-info: #90A8CA;
+      --color-record: #D6BF72;
+
+      /* Extra Colors */
+      --color-extra-bone: #E8DCC0;
+      --color-extra-brass: #C9A85C;
+      --color-extra-plate-ink: #0F2321;
+      --color-extra-plate-muted: #8D8A80;
+      --color-extra-sage: #6AA89A;
+
+      /* Spacing Scale */
+      --space-xxs: 2px;
+      --space-xs: 4px;
+      --space-s: 8px;
+      --space-m: 12px;
+      --space-l: 16px;
+      --space-xl: 24px;
+      --space-xxl: 32px;
+
+      /* Corner Radii */
+      --radius-xxs: 2px;
+      --radius-xs: 4px;
+      --radius-small: 6px;
+      --radius-control: 10px;
+      --radius-card: 12px;
+      --radius-sheet: 20px;
+      --radius-widget: 22px;
+      --radius-widget-inset: 16px;
+      --radius-capsule: 9999px;
+
+      /* Typography */
+      --font-serif: "Tinos", Georgia, serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "IBM Plex Mono", SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--color-background);
+      color: var(--color-text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-xl) var(--space-l);
+      overflow-x: hidden;
+    }
+
+    /* Ambient church/vault subtle lighting */
+    body::before {
+      content: "";
+      position: fixed;
+      top: -20%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(201, 165, 90, 0.05) 0%, rgba(20, 18, 16, 0) 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Header Context */
+    .app-showcase-header {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      margin-bottom: var(--space-xl);
+      max-width: 600px;
+    }
+
+    .brand-eyebrow {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.78px;
+      text-transform: uppercase;
+      color: var(--color-accent);
+      margin-bottom: var(--space-xs);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-eyebrow svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 28px;
+      font-weight: 400;
+      color: var(--color-text);
+      letter-spacing: -0.4px;
+    }
+
+    .brand-caption {
+      font-size: 13px;
+      color: var(--color-dim);
+      margin-top: var(--space-xs);
+    }
+
+    /* Dual Device Workspace */
+    .devices-viewport {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: var(--space-xxl);
+      width: 100%;
+      max-width: 860px;
+      flex-wrap: wrap;
+    }
+
+    /* iPhone Frame Shell */
+    .iphone-frame {
+      width: 390px;
+      height: 844px;
+      background: var(--color-bar);
+      border-radius: 48px;
+      box-shadow: 0 0 0 1px var(--color-line),
+                  0 24px 56px rgba(0, 0, 0, 0.65),
+                  0 4px 16px rgba(140, 131, 113, 0.12);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      border: 8px solid #0F0D0B;
+    }
+
+    /* Dynamic Island & Status Bar */
+    .status-bar {
+      height: 48px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--color-text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 30;
+      background: var(--color-bar);
+    }
+
+    .dynamic-island {
+      width: 110px;
+      height: 28px;
+      background: #000;
+      border-radius: var(--radius-capsule);
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 10px;
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--color-dim);
+    }
+
+    .status-icons svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Screen Content Scrolling Canvas */
+    .screen-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 0 var(--space-l) 84px var(--space-l);
+      scrollbar-width: none;
+    }
+    .screen-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Navigation Title Area */
+    .screen-header {
+      padding-top: var(--space-s);
+      padding-bottom: var(--space-m);
+    }
+
+    .header-subtext {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.66px;
+      text-transform: uppercase;
+      color: var(--color-dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: var(--space-xxs);
+    }
+
+    .cycle-count-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--color-accent);
+      font-feature-settings: "tnum";
+    }
+
+    .screen-title {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 400;
+      letter-spacing: -0.3px;
+      color: var(--color-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .filter-btn-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-small);
+      background: var(--color-field);
+      border: 1px solid var(--color-line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-dim);
+      cursor: pointer;
+    }
+
+    /* Cycle Progress Bar */
+    .progress-box {
+      margin-bottom: var(--space-xl);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      background: var(--color-line);
+      border-radius: var(--radius-capsule);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--color-accent);
+      border-radius: var(--radius-capsule);
+      width: 38.8%;
+      transition: width 0.3s ease;
+    }
+
+    /* Section Groups */
+    .issue-group {
+      margin-bottom: var(--space-l);
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--space-s);
+      padding: 0 var(--space-xxs);
+    }
+
+    .group-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .group-title {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.66px;
+      text-transform: uppercase;
+      color: var(--color-dim);
+    }
+
+    .group-counter {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--color-faint);
+    }
+
+    /* Issue Card Stack */
+    .card-list {
+      background: var(--color-card);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+    }
+
+    .card-list.done-group {
+      opacity: 0.55;
+    }
+
+    .issue-row {
+      display: flex;
+      align-items: center;
+      padding: 11px var(--space-m);
+      border-bottom: 1px solid var(--color-line);
+      gap: 10px;
+      min-height: 48px;
+      text-decoration: none;
+      color: inherit;
+      position: relative;
+      transition: background-color 150ms ease;
+    }
+
+    .issue-row:last-child {
+      border-bottom: none;
+    }
+
+    .issue-row:active, .issue-row.selected {
+      background: var(--color-raised);
+    }
+
+    .issue-row.highlighted {
+      background: rgba(201, 165, 90, 0.08);
+      box-shadow: inset 3px 0 0 var(--color-accent);
+    }
+
+    /* Glyphs */
+    .glyph-container {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .status-glyph {
+      width: 15px;
+      height: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-faint);
+    }
+
+    .priority-glyph {
+      width: 14px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .priority-urgent { color: var(--color-danger); }
+    .priority-high { color: var(--color-warning); }
+    .priority-med { color: var(--color-accent); }
+    .priority-low { color: var(--color-dim); }
+    .priority-none { color: var(--color-line); }
+
+    /* Issue Text & Meta */
+    .issue-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .issue-topline {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .issue-key {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--color-faint);
+      letter-spacing: -0.2px;
+      flex-shrink: 0;
+    }
+
+    .issue-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--color-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.3;
+    }
+
+    .done-group .issue-title {
+      text-decoration: line-through;
+      color: var(--color-dim);
+    }
+
+    .issue-tags-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Chips & Badges */
+    .chip {
+      height: 18px;
+      padding: 0 6px;
+      border-radius: var(--radius-capsule);
+      font-size: 10.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      line-height: 1;
+    }
+
+    .chip-errands {
+      background: rgba(201, 165, 90, 0.15);
+      color: var(--color-accent-bright);
+    }
+
+    .chip-work {
+      background: transparent;
+      border: 1px solid var(--color-done);
+      color: var(--color-done);
+    }
+
+    .chip-home {
+      background: rgba(106, 168, 154, 0.16);
+      color: var(--color-extra-sage);
+    }
+
+    .chip-outdoors {
+      background: transparent;
+      border: 1px solid var(--color-info);
+      color: var(--color-info);
+    }
+
+    .due-date {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--color-dim);
+      letter-spacing: -0.2px;
+    }
+
+    .due-date.urgent-date {
+      color: var(--color-danger);
+      font-weight: 500;
+    }
+
+    /* Tab Bar & Floating Quick-Add */
+    .tab-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 80px;
+      background: var(--color-bar);
+      border-top: 1px solid var(--color-line);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 16px 24px 16px;
+      z-index: 20;
+    }
+
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: var(--color-faint);
+      font-size: 11px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .tab-item.active {
+      color: var(--color-accent);
+    }
+
+    .tab-item svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .quick-add-btn {
+      position: absolute;
+      right: var(--space-l);
+      bottom: 94px;
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-capsule);
+      background: var(--color-accent);
+      color: var(--color-on-accent);
+      border: none;
+      box-shadow: 0 4px 14px rgba(201, 165, 90, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 25;
+      transition: transform 150ms ease, background-color 150ms ease;
+    }
+
+    .quick-add-btn:hover {
+      background: var(--color-accent-bright);
+    }
+
+    .quick-add-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Detail Sheet Mockup Frame */
+    .detail-sheet-frame {
+      width: 390px;
+      height: 844px;
+      background: var(--color-background);
+      border-radius: 48px;
+      box-shadow: 0 0 0 1px var(--color-line),
+                  0 24px 56px rgba(0, 0, 0, 0.65),
+                  0 4px 16px rgba(140, 131, 113, 0.12);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      border: 8px solid #0F0D0B;
+    }
+
+    .sheet-handle-bar {
+      padding-top: 10px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .sheet-grabber {
+      width: 36px;
+      height: 4px;
+      background: var(--color-line);
+      border-radius: var(--radius-capsule);
+    }
+
+    .sheet-nav {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--space-l);
+    }
+
+    .nav-action-btn {
+      background: transparent;
+      border: none;
+      color: var(--color-dim);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-action-btn.accented {
+      color: var(--color-accent);
+    }
+
+    .sheet-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--space-s) var(--space-l) 32px var(--space-l);
+      scrollbar-width: none;
+    }
+    .sheet-content::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Detail Top Title */
+    .detail-id-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+      margin-bottom: var(--space-xs);
+    }
+
+    .detail-id {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-accent);
+      background: rgba(201, 165, 90, 0.12);
+      padding: 2px 6px;
+      border-radius: var(--radius-xs);
+    }
+
+    .detail-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 400;
+      line-height: 1.3;
+      color: var(--color-text);
+      margin-bottom: var(--space-m);
+    }
+
+    /* Detail Markdown Body */
+    .markdown-body {
+      color: var(--color-dim);
+      font-size: 14px;
+      line-height: 1.55;
+      margin-bottom: var(--space-xl);
+      padding-bottom: var(--space-m);
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    .markdown-body p {
+      margin-bottom: var(--space-m);
+    }
+
+    .markdown-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .markdown-body strong {
+      color: var(--color-text);
+      font-weight: 600;
+    }
+
+    .markdown-body code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--color-field);
+      padding: 1px 4px;
+      border-radius: var(--radius-xs);
+      color: var(--color-text);
+    }
+
+    /* Properties Table Card */
+    .properties-card {
+      background: var(--color-card);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-card);
+      margin-bottom: var(--space-xl);
+      overflow: hidden;
+    }
+
+    .prop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px var(--space-m);
+      border-bottom: 1px solid var(--color-line);
+      min-height: 42px;
+      font-size: 13.5px;
+    }
+
+    .prop-row:last-child {
+      border-bottom: none;
+    }
+
+    .prop-label {
+      color: var(--color-faint);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .prop-label svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .prop-val {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--color-text);
+      font-weight: 500;
+    }
+
+    /* Sub-issues Section */
+    .sub-issues-section {
+      margin-bottom: var(--space-l);
+    }
+
+    .sub-issues-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.66px;
+      text-transform: uppercase;
+      color: var(--color-faint);
+      margin-bottom: var(--space-s);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sub-issues-card {
+      background: var(--color-card);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+    }
+
+    .sub-issue-row {
+      display: flex;
+      align-items: center;
+      padding: 10px var(--space-m);
+      border-bottom: 1px solid var(--color-line);
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .sub-issue-row:last-child {
+      border-bottom: none;
+    }
+
+    .sub-issue-title {
+      flex: 1;
+      color: var(--color-text);
+    }
+
+    .sub-issue-status-done {
+      color: var(--color-done);
+    }
+
+    .sub-issue-status-todo {
+      color: var(--color-faint);
+    }
+
+    /* Primary Accent Action in Sheet */
+    .sheet-actions {
+      display: flex;
+      gap: var(--space-s);
+      padding-top: var(--space-xs);
+    }
+
+    .btn-primary {
+      flex: 1;
+      height: 44px;
+      background: var(--color-accent);
+      color: var(--color-on-accent);
+      border: none;
+      border-radius: var(--radius-card);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 150ms ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--color-accent-bright);
+    }
+
+    .btn-secondary {
+      height: 44px;
+      padding: 0 var(--space-m);
+      background: var(--color-field);
+      color: var(--color-dim);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-card);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    @media (max-width: 820px) {
+      body {
+        padding: var(--space-m) var(--space-s);
+      }
+      .devices-viewport {
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-xl);
+      }
+      .brand-title {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="app-showcase-header">
+    <div class="brand-eyebrow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <polyline points="9 12 11 14 15 10"/>
+      </svg>
+      SharedUI · Vault Theme
+    </div>
+    <h1 class="brand-title">Ledger for iPhone</h1>
+    <p class="brand-caption">Current Cycle tracker and focused issue inspector</p>
+  </header>
+
+  <main class="devices-viewport">
+
+    <!-- 1. MAIN SCREEN: CURRENT CYCLE VIEW -->
+    <div class="iphone-frame" aria-label="iPhone Screen: Current Cycle">
+      <!-- Status Bar with Dynamic Island -->
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 10a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="2" y1="20" x2="2" y2="20"/>
+            <line x1="7" y1="20" x2="7" y2="16"/>
+            <line x1="12" y1="20" x2="12" y2="12"/>
+            <line x1="17" y1="20" x2="17" y2="8"/>
+            <line x1="22" y1="20" x2="22" y2="4"/>
+          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="18" height="10" rx="2" ry="2"/>
+            <line x1="22" y1="11" x2="22" y2="13"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Scrollable Main View -->
+      <div class="screen-scroll">
+        <!-- Cycle Header -->
+        <div class="screen-header">
+          <div class="header-subtext">
+            <span>Cycle 31 · Nov 30 – Dec 13</span>
+            <span class="cycle-count-badge">7 of 18 done</span>
+          </div>
+          <div class="screen-title">
+            <span>Current Cycle</span>
+            <button class="filter-btn-icon" aria-label="Filter Issues">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="6" x2="20" y2="6"/>
+                <line x1="8" y1="12" x2="16" y2="12"/>
+                <line x1="11" y1="18" x2="13" y2="18"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress Line Component -->
+        <div class="progress-box">
+          <div class="progress-track">
+            <div class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- SECTION: TODAY -->
+        <section class="issue-group">
+          <div class="group-header">
+            <div class="group-title-wrap">
+              <span class="group-title">Today</span>
+            </div>
+            <span class="group-counter">3</span>
+          </div>
+
+          <div class="card-list">
+            <!-- MOR-412 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <!-- Today Status Glyph -->
+                <div class="status-glyph" title="Today">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 3 A 9 9 0 0 1 12 21 Z" fill="currentColor"/>
+                  </svg>
+                </div>
+                <!-- Priority: High -->
+                <div class="priority-glyph priority-high" title="High Priority">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <line x1="12" y1="5" x2="12" y2="14"/>
+                    <circle cx="12" cy="18" r="1" fill="currentColor"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-412</span>
+                </div>
+                <div class="issue-title">Renew passport photos</div>
+              </div>
+              <div class="issue-tags-cell">
+                <span class="chip chip-errands">Errands</span>
+                <span class="due-date">Dec 6</span>
+              </div>
+            </div>
+
+            <!-- MOR-418 (Highlighted / selected beside the sheet) -->
+            <div class="issue-row highlighted">
+              <div class="glyph-container">
+                <div class="status-glyph" title="Today">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 3 A 9 9 0 0 1 12 21 Z" fill="currentColor"/>
+                  </svg>
+                </div>
+                <!-- Priority: Medium -->
+                <div class="priority-glyph priority-med" title="Medium Priority">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <line x1="6" y1="12" x2="18" y2="12"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-418</span>
+                </div>
+                <div class="issue-title">Write release notes for 2.3</div>
+              </div>
+              <div class="issue-tags-cell">
+                <span class="chip chip-work">Work</span>
+              </div>
+            </div>
+
+            <!-- MOR-420 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <div class="status-glyph" title="Today">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 3 A 9 9 0 0 1 12 21 Z" fill="currentColor"/>
+                  </svg>
+                </div>
+                <!-- Priority: Urgent -->
+                <div class="priority-glyph priority-urgent" title="Urgent Priority">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <line x1="9" y1="5" x2="9" y2="14"/>
+                    <circle cx="9" cy="18" r="0.8" fill="currentColor"/>
+                    <line x1="15" y1="5" x2="15" y2="14"/>
+                    <circle cx="15" cy="18" r="0.8" fill="currentColor"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-420</span>
+                </div>
+                <div class="issue-title">Call the plumber about kitchen sink</div>
+              </div>
+              <div class="issue-tags-cell">
+                <span class="chip chip-home">Home</span>
+                <span class="due-date urgent-date">Today</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: TODO -->
+        <section class="issue-group">
+          <div class="group-header">
+            <div class="group-title-wrap">
+              <span class="group-title">Todo</span>
+            </div>
+            <span class="group-counter">3</span>
+          </div>
+
+          <div class="card-list">
+            <!-- MOR-401 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <div class="status-glyph" title="Todo">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                    <circle cx="12" cy="12" r="9"/>
+                    <line x1="12" y1="8" x2="12" y2="16"/>
+                    <line x1="8" y1="12" x2="16" y2="12"/>
+                  </svg>
+                </div>
+                <div class="priority-glyph priority-low" title="Low Priority">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-401</span>
+                </div>
+                <div class="issue-title">Plan weekend hike route</div>
+              </div>
+              <div class="issue-tags-cell">
+                <span class="chip chip-outdoors">Outdoors</span>
+              </div>
+            </div>
+
+            <!-- MOR-405 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <div class="status-glyph" title="Todo">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                    <circle cx="12" cy="12" r="9"/>
+                    <line x1="12" y1="8" x2="12" y2="16"/>
+                    <line x1="8" y1="12" x2="16" y2="12"/>
+                  </svg>
+                </div>
+                <div class="priority-glyph priority-med" title="Medium Priority">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <line x1="6" y1="12" x2="18" y2="12"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-405</span>
+                </div>
+                <div class="issue-title">Replace bike chain</div>
+              </div>
+              <div class="issue-tags-cell">
+                <span class="chip chip-errands">Errands</span>
+              </div>
+            </div>
+
+            <!-- MOR-409 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <div class="status-glyph" title="Todo">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                    <circle cx="12" cy="12" r="9"/>
+                    <line x1="12" y1="8" x2="12" y2="16"/>
+                    <line x1="8" y1="12" x2="16" y2="12"/>
+                  </svg>
+                </div>
+                <div class="priority-glyph priority-none" title="No Priority">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="2"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-409</span>
+                </div>
+                <div class="issue-title">Draft book club questions</div>
+              </div>
+              <div class="issue-tags-cell"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: INBOX -->
+        <section class="issue-group">
+          <div class="group-header">
+            <div class="group-title-wrap">
+              <span class="group-title">Inbox</span>
+            </div>
+            <span class="group-counter">2</span>
+          </div>
+
+          <div class="card-list">
+            <!-- MOR-421 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <div class="status-glyph" title="Inbox">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+                    <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+                  </svg>
+                </div>
+                <div class="priority-glyph priority-none">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="2"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-421</span>
+                </div>
+                <div class="issue-title">Look into a standing desk</div>
+              </div>
+              <div class="issue-tags-cell"></div>
+            </div>
+
+            <!-- MOR-422 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <div class="status-glyph" title="Inbox">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+                    <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+                  </svg>
+                </div>
+                <div class="priority-glyph priority-high">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <line x1="12" y1="5" x2="12" y2="14"/>
+                    <circle cx="12" cy="18" r="1" fill="currentColor"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-422</span>
+                </div>
+                <div class="issue-title">Back up photo library</div>
+              </div>
+              <div class="issue-tags-cell">
+                <span class="chip chip-home">Home</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: DONE -->
+        <section class="issue-group">
+          <div class="group-header">
+            <div class="group-title-wrap">
+              <span class="group-title">Done</span>
+            </div>
+            <span class="group-counter">2</span>
+          </div>
+
+          <div class="card-list done-group">
+            <!-- MOR-398 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <div class="status-glyph" style="color: var(--color-done);">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <polyline points="9 12 11 14 15 10"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-398</span>
+                </div>
+                <div class="issue-title">Pay electricity bill</div>
+              </div>
+              <div class="issue-tags-cell">
+                <span class="due-date">Dec 1</span>
+              </div>
+            </div>
+
+            <!-- MOR-399 -->
+            <div class="issue-row">
+              <div class="glyph-container">
+                <div class="status-glyph" style="color: var(--color-done);">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <polyline points="9 12 11 14 15 10"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="issue-main">
+                <div class="issue-topline">
+                  <span class="issue-key">MOR-399</span>
+                </div>
+                <div class="issue-title">Book dentist cleaning</div>
+              </div>
+              <div class="issue-tags-cell">
+                <span class="due-date">Dec 2</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Quick Add Floating Action -->
+      <button class="quick-add-btn" aria-label="Quick Add Issue">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+
+      <!-- Tab Bar Component -->
+      <nav class="tab-bar">
+        <div class="tab-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+            <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+          </svg>
+          <span>Inbox</span>
+        </div>
+        <div class="tab-item active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span>Current Cycle</span>
+        </div>
+        <div class="tab-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"/>
+            <rect x="14" y="3" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/>
+          </svg>
+          <span>All Issues</span>
+        </div>
+      </nav>
+    </div>
+
+
+    <!-- 2. ISSUE DETAIL SHEET (MOR-418) -->
+    <div class="detail-sheet-frame" aria-label="iPhone Detail Sheet: MOR-418">
+      <!-- Sheet Drag Handle -->
+      <div class="sheet-handle-bar">
+        <div class="sheet-grabber"></div>
+      </div>
+
+      <!-- Navigation / Dismiss Bar -->
+      <div class="sheet-nav">
+        <button class="nav-action-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+          Cycle 31
+        </button>
+        <button class="nav-action-btn accented">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="1"/>
+            <circle cx="19" cy="12" r="1"/>
+            <circle cx="5" cy="12" r="1"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Sheet Scrollable Content -->
+      <div class="sheet-content">
+        <div class="detail-id-row">
+          <span class="detail-id">MOR-418</span>
+          <span class="chip chip-work">Work</span>
+        </div>
+
+        <h2 class="detail-title">Write release notes for 2.3</h2>
+
+        <!-- Markdown Description -->
+        <article class="markdown-body">
+          <p>
+            Summarise the new <strong>Vault styling system</strong>, tabular figures integration, and the updated keyboard routing for desktop clients. Ensure changes from PR <code>#142</code> and <code>#156</code> are acknowledged in the changelog.
+          </p>
+          <p>
+            Verify clarity with the core team before posting to the public RSS feed. Highlight performance improvements in the localized sync engine.
+          </p>
+        </article>
+
+        <!-- Properties Table (Card) -->
+        <div class="properties-card">
+          <!-- Status -->
+          <div class="prop-row">
+            <span class="prop-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <circle cx="12" cy="12" r="9"/>
+              </svg>
+              Status
+            </span>
+            <span class="prop-val">
+              <span class="status-glyph" style="color: var(--color-dim)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M12 3 A 9 9 0 0 1 12 21 Z" fill="currentColor"/>
+                </svg>
+              </span>
+              Today
+            </span>
+          </div>
+
+          <!-- Priority -->
+          <div class="prop-row">
+            <span class="prop-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+                <line x1="12" y1="19" x2="12" y2="5"/>
+                <polyline points="5 12 12 5 19 12"/>
+              </svg>
+              Priority
+            </span>
+            <span class="prop-val">
+              <span class="priority-glyph priority-med">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="6" y1="12" x2="18" y2="12"/>
+                </svg>
+              </span>
+              Medium
+            </span>
+          </div>
+
+          <!-- Labels -->
+          <div class="prop-row">
+            <span class="prop-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                <line x1="7" y1="7" x2="7.01" y2="7"/>
+              </svg>
+              Labels
+            </span>
+            <span class="prop-val">
+              <span class="chip chip-work">Work</span>
+            </span>
+          </div>
+
+          <!-- Cycle -->
+          <div class="prop-row">
+            <span class="prop-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <circle cx="12" cy="12" r="9"/>
+                <polyline points="12 6 12 12 15 15"/>
+              </svg>
+              Cycle
+            </span>
+            <span class="prop-val" style="font-family: var(--font-mono); font-size: 12.5px;">
+              Cycle 31
+            </span>
+          </div>
+
+          <!-- Due Date -->
+          <div class="prop-row">
+            <span class="prop-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+              Due Date
+            </span>
+            <span class="prop-val" style="font-family: var(--font-mono); font-size: 12.5px; color: var(--color-dim);">
+              Dec 8, 2024
+            </span>
+          </div>
+        </div>
+
+        <!-- Sub-issues -->
+        <section class="sub-issues-section">
+          <div class="sub-issues-title">
+            <span>Sub-issues</span>
+            <span style="font-family: var(--font-mono); color: var(--color-accent);">1 / 2</span>
+          </div>
+          <div class="sub-issues-card">
+            <div class="sub-issue-row">
+              <span class="sub-issue-status-done">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </span>
+              <span class="sub-issue-title" style="text-decoration: line-through; color: var(--color-dim);">
+                Draft copy for GitHub release tag
+              </span>
+            </div>
+            <div class="sub-issue-row">
+              <span class="sub-issue-status-todo">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <circle cx="12" cy="12" r="8"/>
+                </svg>
+              </span>
+              <span class="sub-issue-title">
+                Review copy with engineering leads
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bottom Sheet Actions -->
+        <div class="sheet-actions">
+          <button class="btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            Mark Complete
+          </button>
+          <button class="btn-secondary" aria-label="More actions">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="1"/>
+              <circle cx="19" cy="12" r="1"/>
+              <circle cx="5" cy="12" r="1"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+</body>
+</html>
