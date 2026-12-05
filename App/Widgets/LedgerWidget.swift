@@ -84,6 +84,8 @@ struct WidgetView: View {
 
 @main
 struct LedgerWidget: Widget {
+    init() { SharedTheme.appDefault = .ledger }
+
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LedgerToday", provider: Provider()) { WidgetView(entry: $0) }
             .configurationDisplayName("Today")

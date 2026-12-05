@@ -7,6 +7,11 @@ import SwiftUI
 // type from `.textRole`, and spacing, radii and motion from SharedUI's tokens. This file holds what is Ledger's own:
 // the colors people pick for labels and projects, and the status and priority glyphs.
 
+/// Sets the theme drawn where no `.sharedTheme` reaches (a Mac popover, a new window). Call once in the app's `init()`.
+public enum LedgerTheme {
+    @MainActor public static func install() { SharedTheme.appDefault = .ledger }
+}
+
 /// The colors a label or project can have. They are data, stored as "#rrggbb" on the row, not part of the theme.
 public enum StoredColor {
     /// Swatches offered for projects and new labels.

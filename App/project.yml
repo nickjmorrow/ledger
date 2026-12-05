@@ -16,7 +16,7 @@ packages:
   # The widget draws from SharedUI alone; LedgerUI brings it in for the apps.
   SharedUI:
     url: https://github.com/nickjmorrow/shared-ui
-    from: "0.5.6"
+    from: "0.5.12"
 schemes:
   # Running from Xcode installs the optimized build: a Debug build of the app, LedgerCore and GRDB is about 3x slower on the phone.
   LedgeriOS:

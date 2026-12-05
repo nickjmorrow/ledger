@@ -6,6 +6,7 @@ struct LedgerMacApp: App {
     @State private var model: LedgerModel
 
     init() {
+        LedgerTheme.install()
         do { _model = State(initialValue: try LedgerModel.openDefault()) } catch { fatalError("Can't open the Ledger database: \(error)") }
     }
 
