@@ -6,7 +6,6 @@ struct IssueRow: View {
     @Environment(LedgerModel.self) private var model
     let issue: Issue
     var selected = false
-    var compact = false
 
     var body: some View {
         let chips = issue.labels.compactMap { model.label($0) }
@@ -29,33 +28,18 @@ struct IssueRow: View {
             }
             if issue.recur != nil { Image(systemName: "repeat").textRole(.caption).foregroundStyle(ThemeColor.faint).accessibilityLabel("Repeats") }
         }
-        if compact {
-            HStack(alignment: .top, spacing: Space.m) {
-                StatusGlyph(status: issue.status).padding(.top, Space.xxs)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(issue.title).textRole(.body).foregroundStyle(issue.status.isClosed ? ThemeColor.dim : ThemeColor.text).lineLimit(2)
-                    HStack(spacing: Space.s) {
-                        PriorityGlyph(priority: issue.priority).textRole(.caption)
-                        Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
-                        meta
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        } else {
-            HStack(spacing: Space.s) {
-                PriorityGlyph(priority: issue.priority)
-                Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint).frame(width: 58, alignment: .leading)
-                StatusGlyph(status: issue.status)
-                Text(issue.title).textRole(.body).foregroundStyle(issue.status.isClosed ? ThemeColor.dim : ThemeColor.text).lineLimit(1)
-                Spacer(minLength: Space.s)
-                meta.layoutPriority(1)
-            }
-            .padding(.horizontal, Space.m).frame(height: 34)
-            .background(ThemeColor.raised.opacity(selected ? 1 : 0))
-            .overlay(alignment: .leading) { if selected { Rectangle().fill(ThemeColor.accent).frame(width: 2) } }
-            .contentShape(Rectangle())
+        HStack(spacing: Space.s) {
+            PriorityGlyph(priority: issue.priority)
+            Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint).frame(width: 58, alignment: .leading)
+            StatusGlyph(status: issue.status)
+            Text(issue.title).textRole(.body).foregroundStyle(issue.status.isClosed ? ThemeColor.dim : ThemeColor.text).lineLimit(1)
+            Spacer(minLength: Space.s)
+            meta.layoutPriority(1)
         }
+        .padding(.horizontal, Space.m).frame(height: 34)
+        .background(ThemeColor.raised.opacity(selected ? 1 : 0))
+        .overlay(alignment: .leading) { if selected { Rectangle().fill(ThemeColor.accent).frame(width: 2) } }
+        .contentShape(Rectangle())
     }
 }
 

@@ -40,7 +40,8 @@ private struct DetailBody: View {
     let issue: Issue
     @State private var title: String
     @State private var notes: String
-    @State private var preview = false
+    @State private var editingNotes = false
+    @Environment(\.dismiss) private var dismiss
     @State private var newChild = ""
     @State private var dueOpen = false
     @State private var parentOpen = false
@@ -53,59 +54,61 @@ private struct DetailBody: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
-                HStack {
-                    Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
-                    Spacer()
-                    Text("Created \(String(issue.createdAt.prefix(10)))").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    HStack(spacing: Space.s) {
+                        Chip(issue.identifier, tone: .accent)
+                        ForEach(issue.labels.compactMap { model.label($0) }) { Chip($0.name, color: .stored($0.color)) }
+                        Spacer(minLength: 0)
+                    }
+                    TextField("Title", text: $title, axis: .vertical)
+                        .titleFace(size: 22, relativeTo: .title2, bold: false).textFieldStyle(.plain)
+                        .modifier(Autosave(text: title, original: issue.title) { t in
+                            let clean = t.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !clean.isEmpty { model.edit(issue.id, ["title": .text(clean)]) }
+                        })
+                    description
+                    Divider().overlay(ThemeColor.line)
                 }
-                TextField("Title", text: $title, axis: .vertical)
-                    .textRole(.title).textFieldStyle(.plain)
-                    .modifier(Autosave(text: title, original: issue.title) { t in
-                        let clean = t.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !clean.isEmpty { model.edit(issue.id, ["title": .text(clean)]) }
-                    })
-
                 properties
-                Divider().overlay(ThemeColor.line)
-                description
-                Divider().overlay(ThemeColor.line)
                 subIssues
+                actions
             }
             .padding(Space.l)
         }
-        .background(ThemeColor.bar)
+        .screenSurface()
         .scrollDismissesKeyboard(.interactively)
     }
 
     // MARK: properties
 
     private var properties: some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            row("Status", hint: "S") { menu(.status) { Text(issue.status.title) } icon: { StatusGlyph(status: issue.status) } }
-            row("Priority", hint: "P") { menu(.priority) { Text((Priority(rawValue: issue.priority) ?? .none).title) } icon: { PriorityGlyph(priority: issue.priority) } }
-            row("Labels", hint: "L") { labelsMenu }
-            row("Project") { projectMenu }
-            row("Cycle") { cycleMenu }
-            row("Due", hint: "D") { dueButton }
-            row("Parent") { parentButton }
-            row("Repeat") { recurrence }
+        VStack(spacing: 0) {
+            row("Status", symbol: "circle.dashed", hint: "S") { menu(.status) { Text(issue.status.title) } icon: { StatusGlyph(status: issue.status) } }
+            row("Priority", symbol: "arrow.up", hint: "P") { menu(.priority) { Text((Priority(rawValue: issue.priority) ?? .none).title) } icon: { PriorityGlyph(priority: issue.priority) } }
+            row("Labels", symbol: "tag", hint: "L") { labelsMenu }
+            row("Project", symbol: "folder") { projectMenu }
+            row("Cycle", symbol: "clock") { cycleMenu }
+            row("Due date", symbol: "calendar", hint: "D") { dueButton }
+            row("Parent", symbol: "arrow.turn.left.up") { parentButton }
+            row("Repeat", symbol: "repeat", last: true) { recurrence }
         }
+        .cardSurface(.rows)
     }
 
-    private func row<C: View>(_ name: String, hint: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
+    private func row<C: View>(_ name: String, symbol: String, hint: String? = nil, last: Bool = false, @ViewBuilder _ content: () -> C) -> some View {
         HStack(spacing: Space.s) {
-            HStack(spacing: Space.xs) {
-                Text(name).foregroundStyle(ThemeColor.dim)
-                #if os(macOS)
-                if let hint { KeyHint(hint) }
-                #endif
-            }
-            .frame(width: 96, alignment: .leading)
+            Image(systemName: symbol).foregroundStyle(ThemeColor.dim).frame(width: Space.l).accessibilityHidden(true)
+            Text(name).foregroundStyle(ThemeColor.dim)
+            #if os(macOS)
+            if let hint { KeyHint(hint) }
+            #endif
+            Spacer(minLength: Space.s)
             content()
-            Spacer(minLength: 0)
         }
-        .textRole(.secondary).frame(minHeight: 30)
+        .textRole(.secondary)
+        .padding(.horizontal, Space.m).frame(minHeight: Target.minimum)
+        .overlay(alignment: .bottom) { if !last { Divider().overlay(ThemeColor.line) } }
     }
 
     private func menu<T: View, I: View>(_ kind: PickerKind, @ViewBuilder _ label: () -> T, @ViewBuilder icon: () -> I) -> some View {
@@ -200,52 +203,100 @@ private struct DetailBody: View {
 
     // MARK: description and sub-issues
 
+    @ViewBuilder
     private var description: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack {
-                Text("Description").textRole(.secondary).foregroundStyle(ThemeColor.dim)
-                Spacer()
-                Picker("", selection: $preview) { Text("Edit").tag(false); Text("Preview").tag(true) }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 150)
-            }
-            if preview {
-                MarkdownPreview(text: notes).frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+        if editingNotes || notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                VStack(alignment: .trailing, spacing: Space.s) {
+                    TextEditor(text: $notes)
+                        .scrollContentBackground(.hidden).font(.body.monospaced())
+                        .frame(minHeight: 120)
+                        .padding(Space.s).background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                        .modifier(Autosave(text: notes, original: issue.description) { model.edit(issue.id, ["description": .text($0)]) })
+                        .overlay(alignment: .topLeading) {
+                            if notes.isEmpty { Text("Add a description").foregroundStyle(ThemeColor.dim).padding(Space.m).allowsHitTesting(false) }
+                        }
+                    if editingNotes { Button("Done") { editingNotes = false }.buttonStyle(.secondary).controlSize(.small) }
+                }
             } else {
-                TextEditor(text: $notes)
-                    .scrollContentBackground(.hidden).font(.body.monospaced())
-                    .frame(minHeight: 140)
-                    .padding(Space.s).background(ThemeColor.card, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
-                    .modifier(Autosave(text: notes, original: issue.description) { model.edit(issue.id, ["description": .text($0)]) })
+                Button { editingNotes = true } label: {
+                    MarkdownPreview(text: notes).textRole(.secondary).foregroundStyle(ThemeColor.dim)
+                        .frame(maxWidth: .infinity, alignment: .topLeading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Edits the description")
             }
-        }
     }
 
     private var subIssues: some View {
         let kids = model.children(of: issue.id)
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Sub-issues\(kids.isEmpty ? "" : "  \(kids.filter { $0.status.isClosed }.count)/\(kids.count)")").textRole(.secondary).foregroundStyle(ThemeColor.dim)
-            ForEach(kids) { k in
-                HStack(spacing: Space.s) {
-                    Button { model.setStatus(k, k.status == .done ? .todo : .done) } label: { StatusGlyph(status: k.status) }.buttonStyle(.plain)
-                        .accessibilityLabel(k.status == .done ? "Reopen \(k.title)" : "Finish \(k.title)")
-                    Text(k.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
-                    Text(k.title).lineLimit(1).foregroundStyle(k.status.isClosed ? ThemeColor.dim : ThemeColor.text)
-                    Spacer()
-                }
-                .frame(minHeight: 28).contentShape(Rectangle())
-                .onTapGesture { model.select(k.id, open: true) }
+        return VStack(alignment: .leading, spacing: Space.s) {
+            HStack {
+                SectionLabel("Sub-issues")
+                Spacer()
+                if !kids.isEmpty { Text("\(kids.filter { $0.status.isClosed }.count) / \(kids.count)").textRole(.figureSmall).foregroundStyle(ThemeColor.accent) }
             }
-            HStack(spacing: Space.s) {
-                Image(systemName: "plus").foregroundStyle(ThemeColor.faint).frame(width: 16).accessibilityHidden(true)
-                TextField("Add sub-issue", text: $newChild).textFieldStyle(.plain)
-                    .onSubmit {
-                        let t = newChild.trimmingCharacters(in: .whitespaces)
-                        guard !t.isEmpty else { return }
-                        model.quickCreate(t, status: .todo, parentID: issue.id, extra: issue.projectId.map { ["projectId": .text($0)] } ?? [:])
-                        newChild = ""
+            VStack(spacing: 0) {
+                ForEach(kids) { k in
+                    HStack(spacing: Space.s) {
+                        Button { model.setStatus(k, k.status == .done ? .todo : .done) } label: { StatusGlyph(status: k.status).frame(width: Target.minimum, height: Target.minimum) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(k.status == .done ? "Reopen \(k.title)" : "Finish \(k.title)")
+                        #if os(iOS)
+                        NavigationLink(value: k.id) { subIssueLabel(k) }.buttonStyle(.plain)
+                        #else
+                        Button { model.select(k.id, open: true) } label: { subIssueLabel(k) }.buttonStyle(.plain)
+                        #endif
                     }
+                    .textRole(.secondary)
+                    .padding(.trailing, Space.m).frame(minHeight: Target.minimum)
+                    .overlay(alignment: .bottom) { Divider().overlay(ThemeColor.line) }
+                }
+                HStack(spacing: Space.s) {
+                    Image(systemName: "plus").foregroundStyle(ThemeColor.dim).frame(width: Target.minimum).accessibilityHidden(true)
+                    TextField("Add sub-issue", text: $newChild).textFieldStyle(.plain).textRole(.secondary)
+                        .onSubmit {
+                            let t = newChild.trimmingCharacters(in: .whitespaces)
+                            guard !t.isEmpty else { return }
+                            model.quickCreate(t, status: .todo, parentID: issue.id, extra: issue.projectId.map { ["projectId": .text($0)] } ?? [:])
+                            newChild = ""
+                        }
+                }
+                .padding(.trailing, Space.m).frame(minHeight: Target.minimum)
             }
-            .frame(minHeight: 28)
+            .cardSurface(.rows)
+        }
+    }
+
+    private func subIssueLabel(_ k: Issue) -> some View {
+        HStack(spacing: Space.s) {
+            Text(k.title).lineLimit(1).strikethrough(k.status.isClosed).foregroundStyle(k.status.isClosed ? ThemeColor.dim : ThemeColor.text)
+            Spacer(minLength: Space.s)
+            Text(k.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.dim)
+        }
+        .contentShape(Rectangle())
+    }
+
+    // MARK: actions
+
+    private var actions: some View {
+        HStack(spacing: Space.s) {
+            if issue.status == .done {
+                Button { model.setStatus(issue, .todo) } label: { SwiftUI.Label("Reopen", systemImage: "arrow.uturn.backward") }
+                    .buttonStyle(.primary)
+            } else {
+                Button { model.setStatus(issue, .done) } label: { SwiftUI.Label("Mark Complete", systemImage: "checkmark") }
+                    .buttonStyle(.primary)
+            }
+            Menu {
+                Button { model.setStatus(issue, .canceled) } label: { SwiftUI.Label("Cancel issue", systemImage: "xmark.circle") }
+                Button { model.setStatus(issue, .duplicate) } label: { SwiftUI.Label("Mark as duplicate", systemImage: "equal.circle") }
+                Divider()
+                Button(role: .destructive) { model.delete(issue); dismiss() } label: { SwiftUI.Label("Delete", systemImage: "trash") }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: Target.minimum - 2 * Space.m)
+            }
+            .menuStyle(.button).buttonStyle(.secondary).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel("More actions")
         }
     }
 }
