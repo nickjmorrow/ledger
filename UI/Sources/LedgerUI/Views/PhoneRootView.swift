@@ -25,10 +25,10 @@ public struct PhoneRootView: View {
                 Button { model.compose(status: .inbox) } label: {
                     Image(systemName: "plus").textRole(.title, weight: .semibold).foregroundStyle(ThemeColor.onAccent)
                         .frame(width: 48, height: 48).background(ThemeColor.accent, in: Circle())
-                        .shadow(color: ThemeOverlay.shadowColor, radius: 6, y: 3)
+                        .shadow(color: ThemeOverlay.liftColor, radius: 6, y: 3)
                 }
                 .buttonStyle(.pressable)
-                .padding(.trailing, Space.l).padding(.bottom, 66)
+                .padding(.trailing, Space.l).padding(.bottom, Space.xxl + Space.xl) // clears the tab bar
                 .accessibilityLabel("New issue")
             }
         }
