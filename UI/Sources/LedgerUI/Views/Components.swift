@@ -53,7 +53,9 @@ struct IssueFilterBar: View {
         @Bindable var model = model
         SharedUI.FilterBar(clear: model.filter.isEmpty ? nil : { model.filter = ViewFilter() }) {
             MenuChip("Status", selection: set(\.statuses), options: IssueGrouping.order.map(\.rawValue)) { Status(rawValue: $0)?.title ?? $0 }
+                .optionImage { (raw: String) in Status(rawValue: raw)?.symbol }
             MenuChip("Priority", selection: set(\.priorities), options: [1, 2, 3, 4, 0]) { (Priority(rawValue: $0) ?? .none).title }
+                .optionImage { (p: Int) in (Priority(rawValue: p) ?? .none).symbol }
             labelChip
             MenuChip("Project", selection: $model.filter.project, options: model.projects.map(\.id), noneLabel: "Any project") { model.project($0)?.name ?? "" }
             MenuChip("Due", selection: $model.filter.due, options: DueFilter.allCases, noneLabel: "Any time") { $0.title }

@@ -114,7 +114,7 @@ private struct DetailBody: View {
             .buttonStyle(.pressable)
             .popover(isPresented: $parentOpen) {
                 OptionList("Parent issue", selection: Binding { issue.parentId } set: { model.setParent(issue, $0) },
-                           sections: [OptionSection(options: [nil] + parentCandidates)]) { id in
+                           sections: [OptionSection(options: [nil] + parentCandidates)], searchPrompt: "Search issues") { id in
                     model.issue(id).map { "\($0.identifier)  \($0.title)" } ?? "No parent"
                 }
                 .frame(minWidth: 320, minHeight: 360)
