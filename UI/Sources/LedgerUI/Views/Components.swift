@@ -56,7 +56,13 @@ struct IssueFilterBar: View {
                 .optionImage { (raw: String) in Status(rawValue: raw)?.symbol }
             MenuChip("Priority", selection: set(\.priorities), options: [1, 2, 3, 4, 0]) { (Priority(rawValue: $0) ?? .none).title }
                 .optionImage { (p: Int) in (Priority(rawValue: p) ?? .none).symbol }
-            labelChip
+            MenuChip("Label", selection: set(\.labels), options: model.labels.map(\.id)) { model.label($0)?.name ?? "" }
+                .optionColor { model.label($0).map { Color.stored($0.color) } }
+                .menuFooter {
+                    #if os(macOS)
+                    SettingsLink { Text("Manage Labels…") }
+                    #endif
+                }
             MenuChip("Project", selection: $model.filter.project, options: model.projects.map(\.id), noneLabel: "Any project") { model.project($0)?.name ?? "" }
             MenuChip("Due", selection: $model.filter.due, options: DueFilter.allCases, noneLabel: "Any time") { $0.title }
         } trailing: {
@@ -71,23 +77,6 @@ struct IssueFilterBar: View {
             TextField("Name", text: $viewName)
             Button("Save") { if !viewName.trimmingCharacters(in: .whitespaces).isEmpty { model.saveView(name: viewName) } }
             Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    /// The label chip keeps "Manage Labels…" at the end of its menu, so it takes a menu of its own.
-    private var labelChip: some View {
-        let chosen = model.filter.labels
-        let names = model.labels.filter { chosen.contains($0.id) }.map(\.name)
-        return MenuChip("Label", value: names.first, extraCount: max(names.count - 1, 0), isActive: !chosen.isEmpty) {
-            if model.labels.isEmpty { Text("No labels yet") }
-            ForEach(model.labels) { l in Toggle(l.name, isOn: Binding { model.filter.labels.contains(l.id) } set: { on in
-                if on { model.filter.labels.append(l.id) } else { model.filter.labels.removeAll { $0 == l.id } }
-            }) }
-            if !chosen.isEmpty { Divider(); Button("Clear") { model.filter.labels = [] } }
-            #if os(macOS)
-            Divider()
-            SettingsLink { Text("Manage Labels…") }
-            #endif
         }
     }
 

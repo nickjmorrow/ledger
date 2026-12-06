@@ -55,6 +55,12 @@ struct NewIssueView: View {
                 Dropdown("Project", selection: $projectID, options: [nil] + model.projects.map(\.id)) { model.project($0)?.name ?? "None" }
                 MenuChip("Labels", selection: Binding { Set(labelIDs) } set: { new in labelIDs = labelIDs.filter(new.contains) + new.subtracting(labelIDs) },
                          options: model.labels.map(\.id)) { model.label($0)?.name ?? "" }
+                    .optionColor { model.label($0).map { Color.stored($0.color) } }
+                    .menuFooter {
+                        #if os(macOS)
+                        SettingsLink { Text("Manage Labels…") }
+                        #endif
+                    }
                 Dropdown("Due", selection: $due, options: [nil] + [0, 1, 7].map { Ledger.day(Calendar.current.date(byAdding: .day, value: $0, to: Date())!) }) {
                     $0.map { Format.due($0) } ?? "None"
                 }
@@ -206,6 +212,7 @@ public struct SettingsView: View {
                     .disabled(model.syncing || !model.syncConfigured)
             }
         }
+        .rowsInList()
         .formStyle(.grouped).scrollContentBackground(.hidden).background(ThemeColor.bar, ignoresSafeAreaEdges: .all)
         #if os(macOS)
         .frame(width: 460)
@@ -246,10 +253,10 @@ private struct LabelRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            Circle().fill(Color.stored(label.color)).frame(width: 12, height: 12).accessibilityHidden(true)
             TextField("Name", text: $name).onSubmit { model.updateLabel(label.id, name: name) }
             Dropdown("Colour", selection: Binding { label.color } set: { model.updateLabel(label.id, color: $0) },
                      options: StoredColor.swatches.contains(label.color) ? StoredColor.swatches : [label.color] + StoredColor.swatches) { StoredColor.name($0) }
+                .optionColor { Color.stored($0) }
                 .dropdownStyle(.valueOnly).controlSize(.small)
             Button(role: .destructive) { model.deleteLabel(label.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Delete label").accessibilityLabel("Delete label")
         }

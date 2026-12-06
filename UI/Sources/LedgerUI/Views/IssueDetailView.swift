@@ -91,34 +91,32 @@ private struct DetailBody: View {
                 (Priority(rawValue: $0) ?? .none).title
             }
             .optionImage { (Priority(rawValue: $0) ?? .none).symbol }.keyHint("P")
-            ListRow("Labels", leading: { EmptyView() }, trailing: { labelsChip.menuChipStyle(.plain) })
+            MultiPickerRow("Labels", selection: Binding { Set(issue.labels) } set: { new in
+                new.symmetricDifference(issue.labels).forEach { model.toggleLabel(issue, $0) }
+            }, options: model.labels.map(\.id)) { model.label($0)?.name ?? "" }
+                .optionColor { model.label($0).map { Color.stored($0.color) } }
+                .menuFooter {
+                    #if os(macOS)
+                    SettingsLink { Text("Manage Labels…") }
+                    #endif
+                }
+                .keyHint("L")
             PickerRow("Project", selection: Binding { issue.projectId } set: { model.setProject(issue, $0) },
                       options: [nil] + model.projects.map(\.id)) { model.project($0)?.name ?? "None" }
             PickerRow("Cycle", selection: Binding { issue.cycleId } set: { model.setCycle(issue, $0) }, options: cycleOptions) { id in
                 model.cycle(id).map { "Cycle \($0.number)\($0.id == model.currentCycleID ? " (current)" : "")" } ?? "None"
             }
-            Button { dueOpen = true } label: {
-                ListRow("Due date", leading: { EmptyView() }, trailing: {
-                    if let d = issue.dueDate { Text(Format.due(d)).foregroundStyle(Format.isOverdue(issue) ? ThemeColor.danger : ThemeColor.accent) }
-                    else { Text("None").foregroundStyle(ThemeColor.faint) }
-                })
+            PopoverRow("Due date", value: issue.dueDate.map { Format.due($0) }, isPresented: $dueOpen) {
+                DuePopover(issue: issue, close: { dueOpen = false })
             }
-            .buttonStyle(.pressable)
-            .popover(isPresented: $dueOpen) { DuePopover(issue: issue, close: { dueOpen = false }) }
-            Button { parentOpen = true } label: {
-                ListRow("Parent", leading: { EmptyView() }, trailing: {
-                    if let p = model.issue(issue.parentId) { Text("\(p.identifier)  \(p.title)").lineLimit(1).frame(maxWidth: 200, alignment: .trailing).foregroundStyle(ThemeColor.accent) }
-                    else { Text("None").foregroundStyle(ThemeColor.faint) }
-                })
-            }
-            .buttonStyle(.pressable)
-            .popover(isPresented: $parentOpen) {
+            .valueTint(Format.isOverdue(issue) ? ThemeColor.danger : nil)
+            .keyHint("D")
+            PopoverRow("Parent", value: model.issue(issue.parentId).map { "\($0.identifier)  \($0.title)" }, isPresented: $parentOpen) {
                 OptionList("Parent issue", selection: Binding { issue.parentId } set: { model.setParent(issue, $0) },
                            sections: [OptionSection(options: [nil] + parentCandidates)], searchPrompt: "Search issues") { id in
                     model.issue(id).map { "\($0.identifier)  \($0.title)" } ?? "No parent"
                 }
                 .frame(minWidth: 320, minHeight: 360)
-                .presentationCompactAdaptation(.sheet)
             }
             PickerRow("Repeat", selection: Binding { r?.every } set: { unit in
                 model.setRecurrence(issue, unit.map { Recurrence(every: $0, interval: r?.interval ?? 1) })
@@ -144,22 +142,6 @@ private struct DetailBody: View {
         model.issues.filter { $0.id != issue.id && $0.parentId != issue.id }
             .sorted { ($0.status.isClosed ? 1 : 0, -($0.number ?? 0)) < ($1.status.isClosed ? 1 : 0, -($1.number ?? 0)) }
             .map(\.id)
-    }
-
-    /// Labels are several at once, so a menu chip rather than a picker row; it keeps "Manage Labels…" on the Mac.
-    private var labelsChip: some View {
-        let mine = issue.labels.compactMap { model.label($0) }
-        // Always "on" so the plain style shows the value ("None" too) rather than the title the row already shows.
-        return MenuChip("Labels", value: mine.first?.name ?? "None", extraCount: max(mine.count - 1, 0), isActive: true) {
-            if model.labels.isEmpty { Text("No labels yet") }
-            ForEach(model.labels) { l in
-                Toggle(l.name, isOn: Binding { issue.labels.contains(l.id) } set: { _ in model.toggleLabel(issue, l.id) })
-            }
-            #if os(macOS)
-            Divider()
-            SettingsLink { Text("Manage Labels…") }
-            #endif
-        }
     }
 
     // MARK: description and sub-issues
@@ -277,7 +259,7 @@ struct DuePopover: View {
             } set: { model.setDue(issue, Ledger.day($0)) }, displayedComponents: .date)
                 .datePickerStyle(.graphical).labelsHidden()
         }
-        .padding(Space.m).frame(width: 280).presentationCompactAdaptation(.popover)
+        .padding(Space.m).frame(width: 280)
     }
 }
 
