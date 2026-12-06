@@ -107,7 +107,7 @@ private struct DetailBody: View {
             .popover(isPresented: $dueOpen) { DuePopover(issue: issue, close: { dueOpen = false }) }
             Button { parentOpen = true } label: {
                 ListRow("Parent", leading: { EmptyView() }, trailing: {
-                    if let p = model.issue(issue.parentId) { Text(p.identifier).foregroundStyle(ThemeColor.accent) }
+                    if let p = model.issue(issue.parentId) { Text("\(p.identifier)  \(p.title)").lineLimit(1).frame(maxWidth: 200, alignment: .trailing).foregroundStyle(ThemeColor.accent) }
                     else { Text("None").foregroundStyle(ThemeColor.faint) }
                 })
             }
