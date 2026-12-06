@@ -113,7 +113,7 @@ private struct PhoneList: View {
                 Section {
                     if scope == .inbox || !model.collapsed.contains(g.status) {
                         ForEach(g.issues) { i in
-                            NavigationLink(value: i.id) { PhoneIssueRow(issue: i) }
+                            NavigationLink(value: i.id) { PhoneIssueRow(issue: i) }.listRowInsets(EdgeInsets())
                                 .navigationLinkIndicatorVisibility(.hidden) // A's rows carry no chevron
                                 .listRowBackground(ThemeColor.card.view).listRowSeparatorTint(SharedTheme.ledger.color(.line))
                                 .swipeActions(edge: .leading) {
@@ -204,7 +204,7 @@ private struct ProjectIssues: View {
                 Section {
                     if !model.collapsed.contains(g.status) {
                         ForEach(g.issues) { i in
-                            NavigationLink(value: i.id) { PhoneIssueRow(issue: i) }.navigationLinkIndicatorVisibility(.hidden).listRowBackground(ThemeColor.card.view)
+                            NavigationLink(value: i.id) { PhoneIssueRow(issue: i) }.listRowInsets(EdgeInsets()).navigationLinkIndicatorVisibility(.hidden).listRowBackground(ThemeColor.card.view)
                         }
                     }
                 } header: { PhoneGroupHeader(group: g) }
@@ -262,7 +262,8 @@ private struct PhoneGroupHeader: View {
     }
 }
 
-/// Direction A's compact row: status and priority glyphs, the number and due date over a one-line title, a label at the right.
+/// Direction A's compact row on SharedUI's ListRow: status and priority glyphs, the number and due date over a
+/// one-line title, a label at the end. Inside a List it takes no row insets of its own (ListRow pads itself).
 struct PhoneIssueRow: View {
     @Environment(LedgerModel.self) private var model
     let issue: Issue
@@ -270,32 +271,23 @@ struct PhoneIssueRow: View {
     var body: some View {
         let chips = issue.labels.compactMap { model.label($0) }
         let closed = issue.status.isClosed
-        HStack(spacing: Space.m) {
+        let due = issue.dueDate.flatMap { closed ? nil : Format.due($0) }
+        ListRow(issue.title) {
             HStack(spacing: Space.s) {
                 StatusGlyph(status: issue.status)
                 PriorityGlyph(priority: issue.priority)
             }
             .textRole(.footnote)
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                HStack(spacing: Space.s) {
-                    Text(issue.identifier).foregroundStyle(ThemeColor.dim)
-                    if let d = issue.dueDate, !closed {
-                        Text(Format.due(d)).foregroundStyle(Format.isOverdue(issue) || d == Ledger.day() ? ThemeColor.danger : ThemeColor.dim)
-                    }
-                }
-                .textRole(.figureSmall)
-                Text(issue.title).textRole(.callout, weight: .medium).lineLimit(1).strikethrough(closed)
-                    .foregroundStyle(closed ? ThemeColor.dim : ThemeColor.text)
-            }
-            Spacer(minLength: Space.s)
+        } trailing: {
             HStack(spacing: Space.xs) {
                 ForEach(chips.prefix(1)) { Chip($0.name, color: .stored($0.color)) }
                 if chips.count > 1 { Text("+\(chips.count - 1)").textRole(.figureSmall).foregroundStyle(ThemeColor.dim) }
             }
             .fixedSize()
         }
-        .frame(minHeight: Target.minimum)
-        .accessibilityElement(children: .combine)
+        .overline([issue.identifier, due].compactMap(\.self).joined(separator: "  "))
+        .done(closed)
+        .titleLineLimit(1)
     }
 }
 #endif
