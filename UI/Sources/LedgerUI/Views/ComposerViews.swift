@@ -260,7 +260,7 @@ private struct LabelRow: View {
                 .dropdownStyle(.valueOnly).controlSize(.small)
             Button(role: .destructive) { model.deleteLabel(label.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Delete label").accessibilityLabel("Delete label")
         }
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .separatorAtRowStart()
         .onChange(of: label.name) { _, n in name = n }
     }
 }

@@ -118,6 +118,7 @@ private struct DetailBody: View {
                 }
                 .frame(minWidth: 320, minHeight: 360)
             }
+            .sheetDetents([.medium, .large])
             PickerRow("Repeat", selection: Binding { r?.every } set: { unit in
                 model.setRecurrence(issue, unit.map { Recurrence(every: $0, interval: r?.interval ?? 1) })
             }, options: [nil, Recurrence.Unit.day, .week, .month]) { unit in
