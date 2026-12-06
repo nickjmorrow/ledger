@@ -48,28 +48,17 @@ struct NewIssueView: View {
                 .focused($focused).onSubmit(save)
             if q.due != nil || q.priority != nil || q.recurrence != nil || !q.labelIds.isEmpty { ParsedChips(parsed: q, ignored: $ignored) }
             TextField("Add notes (Markdown)", text: $notes, axis: .vertical).textFieldStyle(.plain).lineLimit(3...8).foregroundStyle(ThemeColor.dim)
-            HStack(spacing: Space.s) {
-                Menu {
-                    ForEach(Status.allCases, id: \.self) { s in Button { status = s } label: { Text(s.title) } }
-                } label: { HStack(spacing: Space.xs) { StatusGlyph(status: status); Text(status.title) } }
-                Menu {
-                    ForEach([1, 2, 3, 4, 0], id: \.self) { p in Button(Priority(rawValue: p)!.title) { priority = p } }
-                } label: { HStack(spacing: Space.xs) { PriorityGlyph(priority: priority); Text(Priority(rawValue: priority)!.title) } }
-                Menu {
-                    Button("No project") { projectID = nil }
-                    ForEach(model.projects) { p in Button(p.name) { projectID = p.id } }
-                } label: { Text(model.project(projectID)?.name ?? "Project") }
-                Menu {
-                    ForEach(model.labels) { l in Toggle(l.name, isOn: Binding { labelIDs.contains(l.id) } set: { on in if on { labelIDs.append(l.id) } else { labelIDs.removeAll { $0 == l.id } } }) }
-                } label: { Text(labelIDs.isEmpty ? "Labels" : "\(labelIDs.count) labels") }
-                Menu {
-                    ForEach([("Today", 0), ("Tomorrow", 1), ("In a week", 7)], id: \.1) { n, d in
-                        Button(n) { due = Ledger.day(Calendar.current.date(byAdding: .day, value: d, to: Date())!) }
-                    }
-                    Button("No due date") { due = nil }
-                } label: { Text(due.map { Format.due($0) } ?? "Due") }
+            FlowLayout {
+                Dropdown("Status", selection: $status, options: Status.allCases) { $0.title }.optionImage { $0.symbol }
+                Dropdown("Priority", selection: $priority, options: [1, 2, 3, 4, 0]) { (Priority(rawValue: $0) ?? .none).title }
+                    .optionImage { (Priority(rawValue: $0) ?? .none).symbol }
+                Dropdown("Project", selection: $projectID, options: [nil] + model.projects.map(\.id)) { model.project($0)?.name ?? "None" }
+                MenuChip("Labels", selection: Binding { Set(labelIDs) } set: { new in labelIDs = labelIDs.filter(new.contains) + new.subtracting(labelIDs) },
+                         options: model.labels.map(\.id)) { model.label($0)?.name ?? "" }
+                Dropdown("Due", selection: $due, options: [nil] + [0, 1, 7].map { Ledger.day(Calendar.current.date(byAdding: .day, value: $0, to: Date())!) }) {
+                    $0.map { Format.due($0) } ?? "None"
+                }
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).textRole(.secondary).foregroundStyle(ThemeColor.dim)
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.secondary(fills: false))
@@ -156,7 +145,7 @@ struct ProjectEditor: View {
                     .accessibilityLabel("Color \(n + 1)").accessibilityAddTraits(c == color ? .isSelected : [])
                 }
             }
-            Picker("Status", selection: $status) { ForEach(["active", "paused", "completed"], id: \.self) { Text($0.capitalized).tag($0) } }
+            Dropdown("Status", selection: $status, options: ["active", "paused", "completed"]) { $0.capitalized }
             #if os(iOS)
             if let project { Button("Delete project", role: .destructive) { model.deleteProject(project.id); dismiss() }.buttonStyle(.secondary) }
             #else
@@ -257,15 +246,14 @@ private struct LabelRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            Menu {
-                ForEach(StoredColor.swatches, id: \.self) { hex in
-                    Button { model.updateLabel(label.id, color: hex) } label: { Text(hex == label.color ? "✓ \(hex)" : hex) }
-                }
-            } label: { Circle().fill(Color.stored(label.color)).frame(width: 12, height: 12).accessibilityLabel("Color") }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Colour")
+            Circle().fill(Color.stored(label.color)).frame(width: 12, height: 12).accessibilityHidden(true)
             TextField("Name", text: $name).onSubmit { model.updateLabel(label.id, name: name) }
+            Dropdown("Colour", selection: Binding { label.color } set: { model.updateLabel(label.id, color: $0) },
+                     options: StoredColor.swatches.contains(label.color) ? StoredColor.swatches : [label.color] + StoredColor.swatches) { StoredColor.name($0) }
+                .dropdownStyle(.valueOnly).controlSize(.small)
             Button(role: .destructive) { model.deleteLabel(label.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Delete label").accessibilityLabel("Delete label")
         }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .onChange(of: label.name) { _, n in name = n }
     }
 }

@@ -150,7 +150,7 @@ private struct Content: View {
             case .projects where !model.searching: ProjectsView()
             default:
                 if case .cycle = model.scope, !model.searching { CycleHeader(cycle: model.cycle({ if case let .cycle(id) = model.scope { return id ?? model.currentCycleID } else { return nil } }())) }
-                FilterBar()
+                IssueFilterBar()
                 Divider().overlay(ThemeColor.line)
                 if model.layout == .board, !model.isPlainList { BoardView() } else { IssueList() }
             }
@@ -168,16 +168,12 @@ private struct Content: View {
             .titleWithoutGlass()
             if #available(macOS 26, *) { ToolbarSpacer(.flexible) }
             ToolbarItemGroup(placement: .primaryAction) {
-                HStack(spacing: Space.xs) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(ThemeColor.faint).accessibilityHidden(true)
-                    TextField("Search", text: $model.searchText).textFieldStyle(.plain).focused($searchField).frame(width: 160)
-                        .onChange(of: searchField) { _, f in model.searchFocused = f }
-                }
-                .padding(.horizontal, Space.s).padding(.vertical, Space.xs).background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                SearchField("Search", text: $model.searchText).focused($searchField).frame(width: 200)
+                    .onChange(of: searchField) { _, f in model.searchFocused = f }
                 if model.scope != .projects, !model.isPlainList {
-                    Picker("Layout", selection: $model.layout) {
-                        Image(systemName: "list.bullet").accessibilityLabel("List").tag(Layout.list); Image(systemName: "rectangle.split.3x1").accessibilityLabel("Board").tag(Layout.board)
-                    }.pickerStyle(.segmented).labelsHidden().frame(width: 80)
+                    SegmentedPill("Layout", selection: $model.layout, options: [Layout.list, .board]) { $0 == .list ? "List" : "Board" }
+                        .segmentImage(iconOnly: true) { $0 == .list ? "list.bullet" : "rectangle.split.3x1" }
+                        .controlSize(.small)
                 }
                 if model.layout == .board, model.scope != .projects, !model.isPlainList {
                     Button { showDisplay.toggle() } label: { Image(systemName: "slider.horizontal.3") }.help("Display options").accessibilityLabel("Display options")
@@ -203,6 +199,16 @@ private struct IssueList: View {
 
     var body: some View {
         let groups = model.groups
+        VStack(spacing: 0) { list(groups) }
+    }
+
+    @ViewBuilder private func list(_ groups: [IssueGrouping.Group]) -> some View {
+        // The rows' columns: priority and number, status and title, then labels, project and due date.
+        ColumnHeaderRow {
+            ColumnHeader("ID").frame(width: 16 + Space.s + 58, alignment: .leading)
+            ColumnHeader("Title")
+            ColumnHeader("Details", alignment: .trailing).frame(width: 160)
+        }
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0, pinnedViews: []) {
@@ -224,6 +230,8 @@ private struct IssueList: View {
             }
             .onChange(of: model.selectedID) { _, id in if let id { proxy.scrollTo(id) } }
         }
+        let count = groups.reduce(0) { $0 + $1.issues.count }
+        TableFooter(count == 1 ? "1 issue" : "\(count) issues")
     }
 }
 
@@ -465,7 +473,7 @@ private struct PickerOverlay: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text(model.title(of: kind)).textRole(.headline)
-                        KeyHint(model.shortcut(of: kind))
+                        KeyCap(model.shortcut(of: kind))
                         Spacer()
                         Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
                     }

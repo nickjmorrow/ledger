@@ -16,6 +16,9 @@ public enum LedgerTheme {
 public enum StoredColor {
     /// Swatches offered for projects and new labels.
     public static let swatches: [String] = ["#c9a55a", "#d39a5e", "#d47c68", "#b98ca9", "#90a8ca", "#80b1ad", "#8fb68a", "#d6bf72", "#b7ad9a"]
+    static let swatchNames = ["Gold", "Amber", "Coral", "Mauve", "Blue", "Teal", "Green", "Wheat", "Stone"]
+    /// A swatch's name for a menu, or its hex value if it isn't one of the swatches.
+    static func name(_ hex: String) -> String { swatches.firstIndex(of: hex).map { swatchNames[$0] } ?? hex }
 }
 
 extension Color {

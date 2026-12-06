@@ -83,48 +83,74 @@ private struct DetailBody: View {
     // MARK: properties
 
     private var properties: some View {
-        VStack(spacing: 0) {
-            row("Status", symbol: "circle.dashed", hint: "S") { menu(.status) { Text(issue.status.title) } icon: { StatusGlyph(status: issue.status) } }
-            row("Priority", symbol: "arrow.up", hint: "P") { menu(.priority) { Text((Priority(rawValue: issue.priority) ?? .none).title) } icon: { PriorityGlyph(priority: issue.priority) } }
-            row("Labels", symbol: "tag", hint: "L") { labelsMenu }
-            row("Project", symbol: "folder") { projectMenu }
-            row("Cycle", symbol: "clock") { cycleMenu }
-            row("Due date", symbol: "calendar", hint: "D") { dueButton }
-            row("Parent", symbol: "arrow.turn.left.up") { parentButton }
-            row("Repeat", symbol: "repeat", last: true) { recurrence }
-        }
-        .cardSurface(.rows)
-    }
-
-    private func row<C: View>(_ name: String, symbol: String, hint: String? = nil, last: Bool = false, @ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: Space.s) {
-            Image(systemName: symbol).foregroundStyle(ThemeColor.dim).frame(width: Space.l).accessibilityHidden(true)
-            Text(name).foregroundStyle(ThemeColor.dim)
-            #if os(macOS)
-            if let hint { KeyHint(hint) }
-            #endif
-            Spacer(minLength: Space.s)
-            content()
-        }
-        .textRole(.secondary)
-        .padding(.horizontal, Space.m).frame(minHeight: Target.minimum)
-        .overlay(alignment: .bottom) { if !last { Divider().overlay(ThemeColor.line) } }
-    }
-
-    private func menu<T: View, I: View>(_ kind: PickerKind, @ViewBuilder _ label: () -> T, @ViewBuilder icon: () -> I) -> some View {
-        Menu {
-            ForEach(model.options(kind, for: issue)) { o in
-                Button { model.choose(o) } label: {
-                    Text("\(o.selected ? "✓ " : "")\(o.title)\(o.hint.map { "    \($0)" } ?? "")")
-                }
+        let r = issue.recurrence
+        return RowGroup {
+            PickerRow("Status", selection: Binding { issue.status } set: { model.setStatus(issue, $0) }, options: Status.allCases) { $0.title }
+                .optionImage { $0.symbol }.keyHint("S")
+            PickerRow("Priority", selection: Binding { issue.priority } set: { model.setPriority(issue, $0) }, options: [1, 2, 3, 4, 0]) {
+                (Priority(rawValue: $0) ?? .none).title
             }
-        } label: { HStack(spacing: Space.s) { icon(); label() }.foregroundStyle(ThemeColor.text) }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .optionImage { (Priority(rawValue: $0) ?? .none).symbol }.keyHint("P")
+            ListRow("Labels", leading: { EmptyView() }, trailing: { labelsChip.menuChipStyle(.plain) })
+            PickerRow("Project", selection: Binding { issue.projectId } set: { model.setProject(issue, $0) },
+                      options: [nil] + model.projects.map(\.id)) { model.project($0)?.name ?? "None" }
+            PickerRow("Cycle", selection: Binding { issue.cycleId } set: { model.setCycle(issue, $0) }, options: cycleOptions) { id in
+                model.cycle(id).map { "Cycle \($0.number)\($0.id == model.currentCycleID ? " (current)" : "")" } ?? "None"
+            }
+            Button { dueOpen = true } label: {
+                ListRow("Due date", leading: { EmptyView() }, trailing: {
+                    if let d = issue.dueDate { Text(Format.due(d)).foregroundStyle(Format.isOverdue(issue) ? ThemeColor.danger : ThemeColor.accent) }
+                    else { Text("None").foregroundStyle(ThemeColor.faint) }
+                })
+            }
+            .buttonStyle(.pressable)
+            .popover(isPresented: $dueOpen) { DuePopover(issue: issue, close: { dueOpen = false }) }
+            Button { parentOpen = true } label: {
+                ListRow("Parent", leading: { EmptyView() }, trailing: {
+                    if let p = model.issue(issue.parentId) { Text(p.identifier).foregroundStyle(ThemeColor.accent) }
+                    else { Text("None").foregroundStyle(ThemeColor.faint) }
+                })
+            }
+            .buttonStyle(.pressable)
+            .popover(isPresented: $parentOpen) {
+                OptionList("Parent issue", selection: Binding { issue.parentId } set: { model.setParent(issue, $0) },
+                           sections: [OptionSection(options: [nil] + parentCandidates)]) { id in
+                    model.issue(id).map { "\($0.identifier)  \($0.title)" } ?? "No parent"
+                }
+                .frame(minWidth: 320, minHeight: 360)
+                .presentationCompactAdaptation(.sheet)
+            }
+            PickerRow("Repeat", selection: Binding { r?.every } set: { unit in
+                model.setRecurrence(issue, unit.map { Recurrence(every: $0, interval: r?.interval ?? 1) })
+            }, options: [nil, Recurrence.Unit.day, .week, .month]) { unit in
+                unit.map { ["day": "Daily", "week": "Weekly", "month": "Monthly"][$0.rawValue]! } ?? "Does not repeat"
+            }
+            if let r {
+                StepperRow("Every", value: Binding { r.interval } set: { model.setRecurrence(issue, Recurrence(every: r.every, interval: max($0, 1))) },
+                           in: 1...30) { "\($0) \(r.every.rawValue)\($0 == 1 ? "" : "s")" }
+            }
+        }
     }
 
-    private var labelsMenu: some View {
+    /// No cycle, the newest eight, and the issue's own if it is older.
+    private var cycleOptions: [String?] {
+        var ids = model.cycles.prefix(8).map(\.id)
+        if let mine = issue.cycleId, !ids.contains(mine) { ids.append(mine) }
+        return [nil] + ids
+    }
+
+    /// Any issue but this one and its own sub-issues: open ones first, newest first.
+    private var parentCandidates: [String] {
+        model.issues.filter { $0.id != issue.id && $0.parentId != issue.id }
+            .sorted { ($0.status.isClosed ? 1 : 0, -($0.number ?? 0)) < ($1.status.isClosed ? 1 : 0, -($1.number ?? 0)) }
+            .map(\.id)
+    }
+
+    /// Labels are several at once, so a menu chip rather than a picker row; it keeps "Manage Labels…" on the Mac.
+    private var labelsChip: some View {
         let mine = issue.labels.compactMap { model.label($0) }
-        return Menu {
+        // Always "on" so the plain style shows the value ("None" too) rather than the title the row already shows.
+        return MenuChip("Labels", value: mine.first?.name ?? "None", extraCount: max(mine.count - 1, 0), isActive: true) {
             if model.labels.isEmpty { Text("No labels yet") }
             ForEach(model.labels) { l in
                 Toggle(l.name, isOn: Binding { issue.labels.contains(l.id) } set: { _ in model.toggleLabel(issue, l.id) })
@@ -133,71 +159,6 @@ private struct DetailBody: View {
             Divider()
             SettingsLink { Text("Manage Labels…") }
             #endif
-        } label: {
-            if mine.isEmpty { Text("None").foregroundStyle(ThemeColor.faint) }
-            else { HStack(spacing: Space.xs) { ForEach(mine) { Chip($0.name, color: .stored($0.color)) } } }
-        }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-    }
-
-    private var projectMenu: some View {
-        Menu {
-            Button("No project") { model.setProject(issue, nil) }
-            ForEach(model.projects) { p in Button("\(issue.projectId == p.id ? "✓ " : "")\(p.name)") { model.setProject(issue, p.id) } }
-        } label: {
-            if let p = model.project(issue.projectId) {
-                HStack(spacing: Space.xs) { Circle().fill(Color.stored(p.color)).frame(width: 8, height: 8).accessibilityHidden(true); Text(p.name).foregroundStyle(ThemeColor.text) }
-            } else { Text("None").foregroundStyle(ThemeColor.faint) }
-        }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-    }
-
-    private var cycleMenu: some View {
-        Menu {
-            Button("No cycle") { model.setCycle(issue, nil) }
-            ForEach(model.cycles.prefix(8)) { c in
-                Button("\(issue.cycleId == c.id ? "✓ " : "")Cycle \(c.number)  \(Format.range(c))\(c.id == model.currentCycleID ? "  (current)" : "")") { model.setCycle(issue, c.id) }
-            }
-        } label: {
-            if let c = model.cycle(issue.cycleId) { Text("Cycle \(c.number)").foregroundStyle(ThemeColor.text) } else { Text("None").foregroundStyle(ThemeColor.faint) }
-        }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-    }
-
-    private var dueButton: some View {
-        Button { dueOpen = true } label: {
-            if let d = issue.dueDate { Text(Format.due(d)).foregroundStyle(Format.isOverdue(issue) ? ThemeColor.danger : ThemeColor.text) }
-            else { Text("None").foregroundStyle(ThemeColor.faint) }
-        }
-        .buttonStyle(.plain)
-        .popover(isPresented: $dueOpen) { DuePopover(issue: issue, close: { dueOpen = false }) }
-    }
-
-    private var parentButton: some View {
-        Button { parentOpen = true } label: {
-            if let p = model.issue(issue.parentId) { Text("\(p.identifier) \(p.title)").lineLimit(1).foregroundStyle(ThemeColor.text) }
-            else { Text("None").foregroundStyle(ThemeColor.faint) }
-        }
-        .buttonStyle(.plain)
-        .popover(isPresented: $parentOpen) { ParentPopover(issue: issue, close: { parentOpen = false }) }
-    }
-
-    private var recurrence: some View {
-        let r = issue.recurrence
-        return HStack(spacing: Space.s) {
-            Menu {
-                Button("Does not repeat") { model.setRecurrence(issue, nil) }
-                ForEach([("Daily", Recurrence.Unit.day), ("Weekly", .week), ("Monthly", .month)], id: \.1) { name, unit in
-                    Button("\(r?.every == unit ? "✓ " : "")\(name)") { model.setRecurrence(issue, Recurrence(every: unit, interval: r?.interval ?? 1)) }
-                }
-            } label: {
-                Text(r.map { "Every \($0.interval == 1 ? "" : "\($0.interval) ")\($0.every.rawValue)\($0.interval == 1 ? "" : "s")" } ?? "None")
-                    .foregroundStyle(r == nil ? ThemeColor.faint : ThemeColor.text)
-            }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            if let r {
-                StepperControl(value: Binding { r.interval } set: { model.setRecurrence(issue, Recurrence(every: r.every, interval: max($0, 1))) }, in: 1...30)
-            }
         }
     }
 
@@ -301,17 +262,6 @@ private struct DetailBody: View {
     }
 }
 
-/// The key that sets a property from the keyboard, drawn as a small key cap.
-struct KeyHint: View {
-    let key: String
-    init(_ key: String) { self.key = key }
-    var body: some View {
-        Text(key).textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
-            .padding(.horizontal, Space.xs).background(ThemeColor.field, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
-            .accessibilityLabel("Shortcut \(key)")
-    }
-}
-
 struct DuePopover: View {
     @Environment(LedgerModel.self) private var model
     let issue: Issue
@@ -331,34 +281,6 @@ struct DuePopover: View {
     }
 }
 
-struct ParentPopover: View {
-    @Environment(LedgerModel.self) private var model
-    let issue: Issue
-    let close: () -> Void
-    @State private var query = ""
-    var body: some View {
-        let hits: [Issue] = {
-            let all = model.issues.filter { $0.id != issue.id && $0.parentId != issue.id }
-            let q = query.trimmingCharacters(in: .whitespaces)
-            let ranked = q.isEmpty ? all.filter { !$0.status.isClosed }.sorted { ($0.number ?? 0) > ($1.number ?? 0) } : all.compactMap { i in
-                (Fuzzy.score(q.replacingOccurrences(of: "mor-", with: "", options: .caseInsensitive), in: "\(i.number ?? 0) \(i.title)")).map { (i, $0) }
-            }.sorted { $0.1 > $1.1 }.map(\.0)
-            return Array(ranked.prefix(12))
-        }()
-        VStack(alignment: .leading, spacing: Space.s) {
-            SearchField("Parent issue", text: $query)
-            if issue.parentId != nil { Button("Remove parent") { model.setParent(issue, nil); close() }.buttonStyle(.plain).foregroundStyle(ThemeColor.danger) }
-            ForEach(hits) { i in
-                Button { model.setParent(issue, i.id); close() } label: {
-                    Text("\(i.identifier)  \(i.title)").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                }.buttonStyle(.plain)
-            }
-        }
-        .padding(Space.m).frame(width: 320).presentationCompactAdaptation(.popover)
-    }
-}
-
-/// Markdown as written: headings, bullets and checkboxes by line, bold, italic, code and links inside lines (AttributedString).
 struct MarkdownPreview: View {
     let text: String
     var body: some View {

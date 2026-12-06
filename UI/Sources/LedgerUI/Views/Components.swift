@@ -36,57 +36,35 @@ struct IssueRow: View {
             Spacer(minLength: Space.s)
             meta.layoutPriority(1)
         }
-        .padding(.horizontal, Space.m).frame(height: 34)
+        .padding(.horizontal, Space.l).frame(height: 34)
         .background(ThemeColor.raised.opacity(selected ? 1 : 0))
         .overlay(alignment: .leading) { if selected { Rectangle().fill(ThemeColor.accent).frame(width: 2) } }
         .contentShape(Rectangle())
     }
 }
 
-/// The filter bar: a menu per property, "Save as view", and clear.
-struct FilterBar: View {
+/// The filter bar: a menu chip per property, "Save as view" or "Update view", and Clear.
+struct IssueFilterBar: View {
     @Environment(LedgerModel.self) private var model
     @State private var naming = false
     @State private var viewName = ""
 
     var body: some View {
         @Bindable var model = model
-        HStack(spacing: Space.s) {
-            chip("Status", active: !model.filter.statuses.isEmpty) {
-                ForEach(IssueGrouping.order, id: \.self) { s in
-                    Toggle(isOn: toggle(\.statuses, s.rawValue)) { SwiftUI.Label(s.title, systemImage: s.symbol) }
-                }
-            }
-            chip("Priority", active: !model.filter.priorities.isEmpty) {
-                ForEach([1, 2, 3, 4, 0], id: \.self) { p in Toggle(Priority(rawValue: p)!.title, isOn: toggle(\.priorities, p)) }
-            }
-            chip("Label", active: !model.filter.labels.isEmpty) {
-                if model.labels.isEmpty { Text("No labels yet") }
-                ForEach(model.labels) { l in Toggle(l.name, isOn: toggle(\.labels, l.id)) }
-                #if os(macOS)
-                Divider()
-                SettingsLink { Text("Manage Labels…") }
-                #endif
-            }
-            chip("Project", active: model.filter.project != nil) {
-                Button("Any project") { model.filter.project = nil }
-                ForEach(model.projects) { p in Button { model.filter.project = p.id } label: { Text(model.filter.project == p.id ? "✓ \(p.name)" : p.name) } }
-            }
-            chip("Due", active: model.filter.due != nil) {
-                Button("Any time") { model.filter.due = nil }
-                ForEach(DueFilter.allCases, id: \.self) { d in Button { model.filter.due = d } label: { Text(model.filter.due == d ? "✓ \(d.title)" : d.title) } }
-            }
-            if !model.filter.isEmpty {
-                Button("Clear") { model.filter = ViewFilter() }.buttonStyle(.plain).textRole(.caption).foregroundStyle(ThemeColor.dim)
-            }
-            Spacer()
+        SharedUI.FilterBar(clear: model.filter.isEmpty ? nil : { model.filter = ViewFilter() }) {
+            MenuChip("Status", selection: set(\.statuses), options: IssueGrouping.order.map(\.rawValue)) { Status(rawValue: $0)?.title ?? $0 }
+            MenuChip("Priority", selection: set(\.priorities), options: [1, 2, 3, 4, 0]) { (Priority(rawValue: $0) ?? .none).title }
+            labelChip
+            MenuChip("Project", selection: $model.filter.project, options: model.projects.map(\.id), noneLabel: "Any project") { model.project($0)?.name ?? "" }
+            MenuChip("Due", selection: $model.filter.due, options: DueFilter.allCases, noneLabel: "Any time") { $0.title }
+        } trailing: {
             if case let .view(id) = model.scope {
                 if model.viewChanged { Button("Update view") { model.updateView(id) }.textRole(.caption).buttonStyle(.borderless) }
             } else if !model.filter.isEmpty {
                 Button("Save as view") { viewName = ""; naming = true }.textRole(.caption).buttonStyle(.borderless)
             }
         }
-        .padding(.horizontal, Space.m).padding(.vertical, Space.s)
+        .filterBarStyle(.inline)
         .alert("Save as view", isPresented: $naming) {
             TextField("Name", text: $viewName)
             Button("Save") { if !viewName.trimmingCharacters(in: .whitespaces).isEmpty { model.saveView(name: viewName) } }
@@ -94,39 +72,51 @@ struct FilterBar: View {
         }
     }
 
-    private func toggle<T: Hashable>(_ kp: WritableKeyPath<ViewFilter, [T]>, _ v: T) -> Binding<Bool> {
-        Binding { model.filter[keyPath: kp].contains(v) } set: { on in
-            if on { model.filter[keyPath: kp].append(v) } else { model.filter[keyPath: kp].removeAll { $0 == v } }
+    /// The label chip keeps "Manage Labels…" at the end of its menu, so it takes a menu of its own.
+    private var labelChip: some View {
+        let chosen = model.filter.labels
+        let names = model.labels.filter { chosen.contains($0.id) }.map(\.name)
+        return MenuChip("Label", value: names.first, extraCount: max(names.count - 1, 0), isActive: !chosen.isEmpty) {
+            if model.labels.isEmpty { Text("No labels yet") }
+            ForEach(model.labels) { l in Toggle(l.name, isOn: Binding { model.filter.labels.contains(l.id) } set: { on in
+                if on { model.filter.labels.append(l.id) } else { model.filter.labels.removeAll { $0 == l.id } }
+            }) }
+            if !chosen.isEmpty { Divider(); Button("Clear") { model.filter.labels = [] } }
+            #if os(macOS)
+            Divider()
+            SettingsLink { Text("Manage Labels…") }
+            #endif
         }
     }
 
-    private func chip<C: View>(_ name: String, active: Bool, @ViewBuilder _ content: () -> C) -> some View {
-        Menu { content() } label: { Chip(name, tone: active ? .accent : .neutral, filled: active) }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+    /// One of the filter's lists as the set a menu chip ticks, keeping the order things were chosen in (a saved view
+    /// compares its filter as it was saved).
+    private func set<T: Hashable>(_ kp: WritableKeyPath<ViewFilter, [T]>) -> Binding<Set<T>> {
+        Binding { Set(model.filter[keyPath: kp]) } set: { new in
+            let old = model.filter[keyPath: kp]
+            model.filter[keyPath: kp] = old.filter(new.contains) + new.subtracting(old)
+        }
     }
 }
 
-/// A group's header: collapse chevron, status, count, and a + to add into that status.
+/// A group's header: the status and its count, folding the group, with a + to add into that status on the Mac.
 struct GroupHeader: View {
     @Environment(LedgerModel.self) private var model
     let group: IssueGrouping.Group
     var body: some View {
-        HStack(spacing: Space.s) {
-            Image(systemName: model.collapsed.contains(group.status) ? "chevron.right" : "chevron.down").textRole(.caption).foregroundStyle(ThemeColor.faint).frame(width: 12).accessibilityHidden(true)
-            StatusGlyph(status: group.status)
-            Text(group.status.title).titleFace(.subheadline).foregroundStyle(ThemeColor.text)
-            Text("\(group.issues.count)").textRole(.figureSmall).foregroundStyle(ThemeColor.faint)
-            Spacer()
+        let label = CollapsibleSectionLabel(group.status.title, count: group.issues.count, isExpanded: Binding {
+            !model.collapsed.contains(group.status)
+        } set: { open in
+            if open == model.collapsed.contains(group.status) { model.toggleCollapsed(group.status) }
+        })
+        Group {
             #if os(macOS)
-            Button { model.compose(status: group.status) } label: { Image(systemName: "plus") }.buttonStyle(.plain).foregroundStyle(ThemeColor.dim)
-                .accessibilityLabel("New \(group.status.title) issue")
+            label.action("New \(group.status.title) issue", systemImage: "plus") { model.compose(status: group.status) }
+            #else
+            label
             #endif
         }
-        .padding(.horizontal, Space.m).frame(minHeight: 32)
-        .background(ThemeColor.bar)
-        .contentShape(Rectangle())
-        .accessibilityAddTraits(.isHeader)
-        .onTapGesture { model.toggleCollapsed(group.status) }
+        .padding(.horizontal, Space.l)
     }
 }
 
