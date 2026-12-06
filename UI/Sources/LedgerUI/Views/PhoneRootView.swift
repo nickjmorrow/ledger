@@ -282,7 +282,6 @@ struct PhoneIssueRow: View {
                 ForEach(chips.prefix(1)) { Chip($0.name, color: .stored($0.color)) }
                 if chips.count > 1 { Text("+\(chips.count - 1)").textRole(.figureSmall).foregroundStyle(ThemeColor.dim) }
             }
-            .fixedSize()
         }
         .overline(overline(closed: closed))
         .done(closed)
