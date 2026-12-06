@@ -271,7 +271,6 @@ struct PhoneIssueRow: View {
     var body: some View {
         let chips = issue.labels.compactMap { model.label($0) }
         let closed = issue.status.isClosed
-        let due = issue.dueDate.flatMap { closed ? nil : Format.due($0) }
         ListRow(issue.title) {
             HStack(spacing: Space.s) {
                 StatusGlyph(status: issue.status)
@@ -285,9 +284,16 @@ struct PhoneIssueRow: View {
             }
             .fixedSize()
         }
-        .overline([issue.identifier, due].compactMap(\.self).joined(separator: "  "))
+        .overline(overline(closed: closed))
         .done(closed)
         .titleLineLimit(1)
+    }
+
+    /// The number, then the due date in the danger color when it is today or past.
+    private func overline(closed: Bool) -> Text {
+        guard let d = issue.dueDate, !closed else { return Text(issue.identifier) }
+        let urgent = Format.isOverdue(issue) || d == Ledger.day()
+        return Text("\(issue.identifier)  ") + Text(Format.due(d)).foregroundStyle(urgent ? ThemeColor.danger : ThemeColor.dim)
     }
 }
 #endif
