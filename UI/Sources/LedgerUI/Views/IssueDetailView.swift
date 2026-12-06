@@ -196,7 +196,7 @@ private struct DetailBody: View {
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             if let r {
-                Stepper("", value: Binding { r.interval } set: { model.setRecurrence(issue, Recurrence(every: r.every, interval: max($0, 1))) }, in: 1...30).labelsHidden()
+                StepperControl(value: Binding { r.interval } set: { model.setRecurrence(issue, Recurrence(every: r.every, interval: max($0, 1))) }, in: 1...30)
             }
         }
     }
@@ -346,7 +346,7 @@ struct ParentPopover: View {
             return Array(ranked.prefix(12))
         }()
         VStack(alignment: .leading, spacing: Space.s) {
-            TextField("Parent issue", text: $query).textFieldStyle(.roundedBorder)
+            SearchField("Parent issue", text: $query)
             if issue.parentId != nil { Button("Remove parent") { model.setParent(issue, nil); close() }.buttonStyle(.plain).foregroundStyle(ThemeColor.danger) }
             ForEach(hits) { i in
                 Button { model.setParent(issue, i.id); close() } label: {

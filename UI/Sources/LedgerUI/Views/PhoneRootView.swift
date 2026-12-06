@@ -32,8 +32,8 @@ public struct PhoneRootView: View {
                 .accessibilityLabel("New issue")
             }
         }
-        .sheet(isPresented: $model.composing) { QuickAddSheet(status: model.composeStatus).presentationDetents([.height(220), .medium]) }
-        .sheet(isPresented: $settings) { NavigationStack { SettingsView().navigationTitle("Settings").navigationBarTitleDisplayMode(.inline) }.presentationDetents([.large]) }
+        .sheet(isPresented: $model.composing) { QuickAddSheet(status: model.composeStatus).themedSheet(detents: [.height(220), .medium]) }
+        .sheet(isPresented: $settings) { NavigationStack { SettingsView().navigationTitle("Settings").navigationBarTitleDisplayMode(.inline) }.themedSheet(detents: [.large]) }
         .alert("Something went wrong", isPresented: Binding { model.error != nil } set: { if !$0 { model.error = nil } }) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
@@ -117,11 +117,11 @@ private struct PhoneList: View {
                                 .navigationLinkIndicatorVisibility(.hidden) // A's rows carry no chevron
                                 .listRowBackground(ThemeColor.card.view).listRowSeparatorTint(SharedTheme.ledger.color(.line))
                                 .swipeActions(edge: .leading) {
-                                    Button { model.setStatus(i, .done) } label: { SwiftUI.Label("Done", systemImage: "checkmark") }.tint(SharedTheme.ledger.color(.done))
+                                    Button { model.setStatus(i, .done) } label: { SwiftUI.Label("Done", systemImage: "checkmark") }.tint(ThemeColor.done)
                                 }
                                 .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) { model.delete(i) } label: { SwiftUI.Label("Delete", systemImage: "trash") }
-                                    Button { model.setStatus(i, .canceled) } label: { SwiftUI.Label("Cancel", systemImage: "xmark") }.tint(SharedTheme.ledger.color(.faint))
+                                    Button(role: .destructive) { model.delete(i) } label: { SwiftUI.Label("Delete", systemImage: "trash") }.tint(ThemeColor.danger)
+                                    Button { model.setStatus(i, .canceled) } label: { SwiftUI.Label("Cancel", systemImage: "xmark") }.tint(ThemeColor.warning)
                                 }
                         }
                     }
@@ -180,7 +180,7 @@ private struct PhoneProjects: View {
                     }
                 }
                 .listRowBackground(ThemeColor.card.view)
-                .swipeActions { Button("Edit") { editing = p }.tint(SharedTheme.ledger.color(.info)) }
+                .swipeActions { Button("Edit") { editing = p }.tint(ThemeColor.info) }
             }
             if model.projects.isEmpty {
                 EmptyState("No projects yet", systemImage: "folder", message: "Tap + to group issues under a project.")
@@ -189,8 +189,8 @@ private struct PhoneProjects: View {
         }
         .listStyle(.insetGrouped).listSurface()
         .toolbar { ToolbarItem(placement: .topBarLeading) { Button { creating = true } label: { Image(systemName: "plus") }.accessibilityLabel("New project") } }
-        .sheet(isPresented: $creating) { ProjectEditor(project: nil).presentationDetents([.medium]) }
-        .sheet(item: $editing) { ProjectEditor(project: $0).presentationDetents([.medium]) }
+        .sheet(isPresented: $creating) { ProjectEditor(project: nil).themedSheet(detents: [.medium]) }
+        .sheet(item: $editing) { ProjectEditor(project: $0).themedSheet(detents: [.medium]) }
     }
 }
 
@@ -248,30 +248,21 @@ private struct PageHeader: View {
     }
 }
 
-/// A group's label over its card: status in small capitals, its count at the right. Tapping folds the group.
+/// A group's label over its card: status in small capitals and its count; tapping folds the group.
 private struct PhoneGroupHeader: View {
     @Environment(LedgerModel.self) private var model
     let group: IssueGrouping.Group
 
     var body: some View {
-        let folded = model.collapsed.contains(group.status)
-        Button { model.toggleCollapsed(group.status) } label: {
-            HStack {
-                SectionLabel(group.status.title)
-                if folded { Image(systemName: "chevron.right").textRole(.caption).foregroundStyle(ThemeColor.dim).accessibilityHidden(true) }
-                Spacer()
-                Text(group.issues.count, format: .number).textRole(.figureSmall).foregroundStyle(ThemeColor.dim)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(group.status.title), \(group.issues.count)")
-        .accessibilityHint(folded ? "Shows the group" : "Folds the group")
-        .accessibilityAddTraits(.isHeader)
+        CollapsibleSectionLabel(group.status.title, count: group.issues.count, isExpanded: Binding {
+            !model.collapsed.contains(group.status)
+        } set: { open in
+            if open == model.collapsed.contains(group.status) { model.toggleCollapsed(group.status) }
+        })
     }
 }
 
-/// Direction A's compact row: status and priority glyphs, the number over a one-line title, labels and due date at the right.
+/// Direction A's compact row: status and priority glyphs, the number and due date over a one-line title, a label at the right.
 struct PhoneIssueRow: View {
     @Environment(LedgerModel.self) private var model
     let issue: Issue
@@ -286,7 +277,13 @@ struct PhoneIssueRow: View {
             }
             .textRole(.footnote)
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(issue.identifier).textRole(.figureSmall).foregroundStyle(ThemeColor.dim)
+                HStack(spacing: Space.s) {
+                    Text(issue.identifier).foregroundStyle(ThemeColor.dim)
+                    if let d = issue.dueDate, !closed {
+                        Text(Format.due(d)).foregroundStyle(Format.isOverdue(issue) || d == Ledger.day() ? ThemeColor.danger : ThemeColor.dim)
+                    }
+                }
+                .textRole(.figureSmall)
                 Text(issue.title).textRole(.callout, weight: .medium).lineLimit(1).strikethrough(closed)
                     .foregroundStyle(closed ? ThemeColor.dim : ThemeColor.text)
             }
@@ -294,9 +291,6 @@ struct PhoneIssueRow: View {
             HStack(spacing: Space.xs) {
                 ForEach(chips.prefix(1)) { Chip($0.name, color: .stored($0.color)) }
                 if chips.count > 1 { Text("+\(chips.count - 1)").textRole(.figureSmall).foregroundStyle(ThemeColor.dim) }
-                if let d = issue.dueDate, !closed {
-                    Text(Format.due(d)).textRole(.figureSmall).foregroundStyle(Format.isOverdue(issue) || d == Ledger.day() ? ThemeColor.danger : ThemeColor.dim)
-                }
             }
             .fixedSize()
         }

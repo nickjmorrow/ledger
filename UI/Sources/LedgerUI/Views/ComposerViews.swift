@@ -109,11 +109,8 @@ struct QuickAddSheet: View {
     var body: some View {
         let q = QuickAdd.parse(title, labels: model.labels, ignoring: ignored)
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack {
-                Text("New issue").textRole(.headline)
-                Spacer()
-                Button("Add") { add() }.buttonStyle(.primary(compact: true)).disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
+            SheetHeader("New issue", doneTitle: "Add", doneDisabled: title.trimmingCharacters(in: .whitespaces).isEmpty,
+                        onCancel: { dismiss() }, onDone: add)
             TextField("Title   (tomorrow, high priority, #label)", text: $title).focused($focused).onSubmit(add)
                 .textFieldStyle(.plain).textRole(.title).submitLabel(.done)
             ParsedChips(parsed: q, ignored: $ignored)
@@ -141,9 +138,14 @@ struct ProjectEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
+            #if os(iOS)
+            SheetHeader(project == nil ? "New project" : "Edit project", doneTitle: "Save", doneDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty,
+                        onCancel: { dismiss() }, onDone: save)
+            #else
             Text(project == nil ? "New project" : "Edit project").textRole(.headline)
-            TextField("Name", text: $name).textFieldStyle(.roundedBorder)
-            TextField("Description", text: $notes, axis: .vertical).textFieldStyle(.roundedBorder).lineLimit(2...5)
+            #endif
+            TextField("Name", text: $name).fieldSurface()
+            TextField("Description", text: $notes, axis: .vertical).lineLimit(2...5).fieldSurface()
             HStack {
                 ForEach(Array(StoredColor.swatches.enumerated()), id: \.element) { n, c in
                     Button { color = c } label: {
@@ -155,22 +157,29 @@ struct ProjectEditor: View {
                 }
             }
             Picker("Status", selection: $status) { ForEach(["active", "paused", "completed"], id: \.self) { Text($0.capitalized).tag($0) } }
+            #if os(iOS)
+            if let project { Button("Delete project", role: .destructive) { model.deleteProject(project.id); dismiss() }.buttonStyle(.secondary) }
+            #else
             HStack {
                 if let project { Button("Delete", role: .destructive) { model.deleteProject(project.id); dismiss() } }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.secondary(fills: false))
-                Button("Save") {
-                    model.saveProject(id: project?.id, name: name.trimmingCharacters(in: .whitespaces), color: color, description: notes, status: status)
-                    dismiss()
-                }
-                .keyboardShortcut(.return, modifiers: .command).buttonStyle(.primary(compact: true)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Save", action: save)
+                    .keyboardShortcut(.return, modifiers: .command).buttonStyle(.primary(compact: true)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            #endif
         }
         .padding(Space.l).frame(minWidth: 320).background(ThemeColor.bar)
         .windowTheme()
         .onAppear {
             if let project { name = project.name; color = project.color; notes = project.description; status = project.status }
         }
+    }
+
+    private func save() {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        model.saveProject(id: project?.id, name: name.trimmingCharacters(in: .whitespaces), color: color, description: notes, status: status)
+        dismiss()
     }
 }
 
