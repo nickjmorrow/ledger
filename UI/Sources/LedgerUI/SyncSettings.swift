@@ -58,7 +58,7 @@ public struct SyncSettings: Equatable, Codable, Sendable {
     }
 
     /// ~/Library/Application Support/Ledger (the app's own on iOS).
-    public static func supportDirectory() -> URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Ledger", isDirectory: true)
+    public static func supportDirectory(name: String = "Ledger") -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(name, isDirectory: true)
     }
 }

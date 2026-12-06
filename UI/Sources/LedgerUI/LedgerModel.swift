@@ -74,17 +74,27 @@ public final class LedgerModel {
 
     /// The database at $LEDGER_DB, else the app's Application Support folder, with sync from Settings, Info.plist or sync.json.
     /// A $LEDGER_DB database is a scratch copy: it doesn't sync (so it can't reach the real hub) unless $LEDGER_SYNC=1.
-    public static func openDefault(defaults: UserDefaults = .standard) throws -> LedgerModel {
-        let path: String
+    ///
+    /// Debug and simulator builds set the Info.plist key LedgerStore to "sample" (App/project.yml). They open a separate
+    /// "Ledger Sample" folder seeded with made-up issues and their own defaults, and they sync only to a hub passed on the
+    /// xcodebuild line (the Info.plist keys), never to the saved Settings or sync.json that a real install uses.
+    public static func openDefault(defaults: UserDefaults = .standard, info: [String: Any]? = Bundle.main.infoDictionary) throws -> LedgerModel {
         let env = ProcessInfo.processInfo.environment
-        let scratch = !(env["LEDGER_DB"] ?? "").isEmpty && env["LEDGER_SYNC"] != "1"
-        if let p = env["LEDGER_DB"], !p.isEmpty { path = p } else {
-            let dir = SyncSettings.supportDirectory()
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            path = dir.appendingPathComponent("ledger.sqlite").path
+        let sample = isSampleBuild(info)
+        let defaults = sample ? (UserDefaults(suiteName: "ledger.sample") ?? defaults) : defaults
+        let settings = sample ? SyncSettings.fromInfo(info) : SyncSettings.resolve(defaults: defaults, info: info)
+        if let p = env["LEDGER_DB"], !p.isEmpty {
+            return LedgerModel(ledger: try Ledger(path: p), settings: env["LEDGER_SYNC"] == "1" ? settings : nil, defaults: defaults)
         }
-        return LedgerModel(ledger: try Ledger(path: path), settings: scratch ? nil : SyncSettings.resolve(defaults: defaults), defaults: defaults)
+        let dir = sample ? SyncSettings.supportDirectory(name: "Ledger Sample") : SyncSettings.supportDirectory()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let ledger = try Ledger(path: dir.appendingPathComponent("ledger.sqlite").path)
+        if sample { try SampleData.seed(ledger) }
+        return LedgerModel(ledger: ledger, settings: settings, defaults: defaults)
     }
+
+    /// True for Debug and simulator builds (Info.plist LedgerStore = "sample").
+    public nonisolated static func isSampleBuild(_ info: [String: Any]?) -> Bool { (info?["LedgerStore"] as? String) == "sample" }
 
     struct Snapshot { var issues: [Issue], labels: [Label], projects: [Project], cycles: [Cycle], views: [SavedView] }
 

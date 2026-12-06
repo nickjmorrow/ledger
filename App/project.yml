@@ -45,17 +45,22 @@ targets:
         # The sync hub is reached over Tailscale by plain HTTP (the tunnel is encrypted); App Transport Security would refuse that.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        # Default hub, injected from .env at project generation (see scripts/generate-project.sh). Settings overrides them.
+        # Default hub, injected from .env at project generation (see scripts/generate-project.sh), in Release builds for the Mac or a device only.
         LedgerHubURL: $(LEDGER_HUB_URL)
         LedgerHubToken: $(LEDGER_HUB_TOKEN)
         LedgerHubHost: $(LEDGER_HUB_HOST)
+        # "sample" in Debug and simulator builds: a separate store of made-up issues (see LedgerModel.openDefault).
+        LedgerStore: $(LEDGER_STORE)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nicholai.ledger
         PRODUCT_NAME: Ledger
-        LEDGER_HUB_URL: ${LEDGER_HUB_URL}
-        LEDGER_HUB_TOKEN: ${LEDGER_HUB_TOKEN}
-        LEDGER_HUB_HOST: ${LEDGER_HUB_HOST}
+        # No hub and the sample store unless a Release build (configs below). Passing LEDGER_HUB_URL, LEDGER_HUB_TOKEN
+        # (and LEDGER_HUB_HOST) on the xcodebuild line overrides every configuration, for a chat that needs a test hub.
+        LEDGER_HUB_URL: ""
+        LEDGER_HUB_TOKEN: ""
+        LEDGER_HUB_HOST: ""
+        LEDGER_STORE: sample
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Ledger
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
@@ -66,6 +71,13 @@ targets:
         ENABLE_HARDENED_RUNTIME: NO
         SWIFT_STRICT_CONCURRENCY: minimal
         SWIFT_VERSION: "5.0"
+      configs:
+        # The installed Mac app is a Release build: the real database and the hub from .env.
+        Release:
+          LEDGER_HUB_URL: ${LEDGER_HUB_URL}
+          LEDGER_HUB_TOKEN: ${LEDGER_HUB_TOKEN}
+          LEDGER_HUB_HOST: ${LEDGER_HUB_HOST}
+          LEDGER_STORE: ""
   LedgerWidgets:
     type: app-extension
     platform: iOS
@@ -105,6 +117,8 @@ targets:
         LedgerHubURL: $(LEDGER_HUB_URL)
         LedgerHubToken: $(LEDGER_HUB_TOKEN)
         LedgerHubHost: $(LEDGER_HUB_HOST)
+        # "sample" in Debug and simulator builds: a separate store of made-up issues (see LedgerModel.openDefault).
+        LedgerStore: $(LEDGER_STORE)
     dependencies:
       - package: LedgerUI
       - target: LedgerWidgets
@@ -118,9 +132,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nicholai.ledger.ios
         DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
         PRODUCT_NAME: Ledger
-        LEDGER_HUB_URL: ${LEDGER_HUB_URL}
-        LEDGER_HUB_TOKEN: ${LEDGER_HUB_TOKEN}
-        LEDGER_HUB_HOST: ${LEDGER_HUB_HOST}
+        # No hub and the sample store unless a Release build (configs below). Passing LEDGER_HUB_URL, LEDGER_HUB_TOKEN
+        # (and LEDGER_HUB_HOST) on the xcodebuild line overrides every configuration, for a chat that needs a test hub.
+        LEDGER_HUB_URL: ""
+        LEDGER_HUB_TOKEN: ""
+        LEDGER_HUB_HOST: ""
+        LEDGER_STORE: sample
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Ledger
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -129,3 +146,11 @@ targets:
         CODE_SIGN_STYLE: Automatic
         SWIFT_STRICT_CONCURRENCY: minimal
         SWIFT_VERSION: "5.0"
+      configs:
+        # Release builds for a device (what gets installed on the phone) use the real database and the hub from .env;
+        # simulator builds never do, Release or not.
+        Release:
+          "LEDGER_HUB_URL[sdk=iphoneos*]": ${LEDGER_HUB_URL}
+          "LEDGER_HUB_TOKEN[sdk=iphoneos*]": ${LEDGER_HUB_TOKEN}
+          "LEDGER_HUB_HOST[sdk=iphoneos*]": ${LEDGER_HUB_HOST}
+          "LEDGER_STORE[sdk=iphoneos*]": ""

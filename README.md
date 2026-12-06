@@ -38,7 +38,7 @@ Swift 6 (Swift Package Manager, Swift Testing), SwiftUI, GRDB/SQLite with FTS5, 
 Requirements: macOS 15+, Xcode 16+ (Swift 6 toolchain), [XcodeGen](https://github.com/yonaskolb/XcodeGen) for the app targets, Python 3 for the MCP server. iPhone builds target iOS 18.
 
 ```bash
-cp .env.example .env    # optional: DEVELOPMENT_TEAM for device builds, LEDGER_HUB_* to bake a default hub into the apps
+cp .env.example .env    # optional: DEVELOPMENT_TEAM for device builds, LEDGER_HUB_* to bake a default hub into Release builds
 ```
 
 `.env` is read only by `scripts/generate-project.sh`; runtime variables such as `LEDGER_DB` and `LEDGER_DEVICE` are described in [.env.example](.env.example).
@@ -60,9 +60,11 @@ scripts/build-mac.sh        # generates App/Ledger.xcodeproj and builds into App
 open -n --env LEDGER_DB=/tmp/ledger-demo.sqlite App/build.noindex/Build/Products/Debug/Ledger.app
 ```
 
-Without `LEDGER_DB` the apps and CLI use `~/Library/Application Support/Ledger/ledger.sqlite`. A `LEDGER_DB` database never syncs from the apps unless `LEDGER_SYNC=1`.
+Without `LEDGER_DB` the CLI and the installed apps use `~/Library/Application Support/Ledger/ledger.sqlite`. A `LEDGER_DB` database never syncs from the apps unless `LEDGER_SYNC=1`.
 
-**iPhone app**: run `scripts/generate-project.sh`, open `App/Ledger.xcodeproj` and run the `LedgeriOS` scheme (set `DEVELOPMENT_TEAM` in `.env` for a device).
+**Sample data when trying the apps.** The hub in `.env` is only built into Release builds for the Mac or a real iPhone. Debug builds (`scripts/build-mac.sh`, Xcode's Run on the Mac, `scripts/check`) and every simulator build, Release included, have no hub and open a separate store, `Application Support/Ledger Sample`, which they fill with a dozen made-up issues on first launch. They never read the Settings or `sync.json` a real install saved, so a fresh simulator can't sync anyone's real tasks. Check a build with `plutil -extract LedgerStore raw <app>/Info.plist` (`sample`) and `plutil -extract LedgerHubURL raw <app>/Info.plist` (empty). To point a sample build at a test hub, pass it on the xcodebuild line, which overrides every configuration: `xcodebuild … LEDGER_HUB_URL=http://127.0.0.1:8793 LEDGER_HUB_TOKEN=<test token>` (run a throwaway hub with `ledger sync-serve` over a scratch database).
+
+**iPhone app**: run `scripts/generate-project.sh`, open `App/Ledger.xcodeproj` and run the `LedgeriOS` scheme (set `DEVELOPMENT_TEAM` in `.env` for a device). In a simulator it shows the sample issues above.
 
 **MCP server**: link the CLI onto your PATH (or set `LEDGER_BIN`) and add it to Claude Code:
 

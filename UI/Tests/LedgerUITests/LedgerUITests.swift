@@ -242,6 +242,22 @@ func label(_ id: String, _ name: String) -> Label { make(["id": id, "name": name
         #expect(SyncSettings.fromInfo(["LedgerHubURL": "", "LedgerHubToken": ""]) == nil)
         #expect(SyncSettings.fromInfo(["LedgerHubURL": "http://x:1", "LedgerHubToken": "t", "LedgerHubHost": ""])?.hostHeader == nil)
     }
+
+    @Test func sampleBuildsAreMarkedByInfoPlist() {
+        #expect(LedgerModel.isSampleBuild(["LedgerStore": "sample"]))
+        #expect(!LedgerModel.isSampleBuild(["LedgerStore": ""]))
+        #expect(!LedgerModel.isSampleBuild(nil))
+    }
+
+    @Test func sampleDataSeedsOnceIntoAnEmptyStore() throws {
+        let ledger = try makeLedger()
+        try SampleData.seed(ledger)
+        let count = try ledger.issues(IssueFilter()).count
+        #expect(count > 5)
+        #expect(try ledger.labels().count == 4)
+        try SampleData.seed(ledger)
+        #expect(try ledger.issues(IssueFilter()).count == count)
+    }
 }
 
 struct FailingTransport: SyncTransport {

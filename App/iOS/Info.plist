@@ -24,6 +24,8 @@
 	<string>$(LEDGER_HUB_TOKEN)</string>
 	<key>LedgerHubURL</key>
 	<string>$(LEDGER_HUB_URL)</string>
+	<key>LedgerStore</key>
+	<string>$(LEDGER_STORE)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
