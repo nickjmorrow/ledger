@@ -16,7 +16,7 @@ public struct MacRootView: View {
         NavigationSplitView {
             Sidebar().navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 280)
         } detail: {
-            Content()
+            Content().safeAreaInset(edge: .top) { LoadNotice() }
         }
         .inspector(isPresented: $model.detailOpen) {
             Group { if let id = model.selectedID { IssueDetailView(id: id) } else { EmptyState("No issue selected", systemImage: "sidebar.right", message: "Pick an issue to see its details here.") } }

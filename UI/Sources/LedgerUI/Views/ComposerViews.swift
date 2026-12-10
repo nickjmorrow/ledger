@@ -86,6 +86,7 @@ struct NewIssueView: View {
         var extra: [String: SyncValue] = [:]
         if priority != 0 { extra["priority"] = .int(Int64(priority)) }
         if let due { extra["dueDate"] = .text(due) }
+        // [String] always encodes.
         if !labelIDs.isEmpty { extra["labels"] = .text(String(decoding: (try? JSONEncoder().encode(labelIDs)) ?? Data("[]".utf8), as: UTF8.self)) }
         if let i = model.quickCreate(title, status: status, notes: notes, projectID: projectID, extra: extra, ignoring: ignored) { model.select(i.id) }
         dismiss()

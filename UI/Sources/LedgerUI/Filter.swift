@@ -22,7 +22,7 @@ public struct ViewFilter: Codable, Equatable, Sendable {
         labels = try c.decodeIfPresent([String].self, forKey: .labels) ?? []
         priorities = try c.decodeIfPresent([Int].self, forKey: .priorities) ?? []
         project = try c.decodeIfPresent(String.self, forKey: .project)
-        due = try? c.decodeIfPresent(DueFilter.self, forKey: .due)
+        due = try? c.decodeIfPresent(DueFilter.self, forKey: .due) // a due filter this build doesn't know is dropped, not the view
     }
 
     public var isEmpty: Bool { self == ViewFilter() }
@@ -30,7 +30,7 @@ public struct ViewFilter: Codable, Equatable, Sendable {
     public func encoded() -> String {
         let e = JSONEncoder()
         e.outputFormatting = [.sortedKeys]
-        return (try? String(decoding: e.encode(self), as: UTF8.self)) ?? "{}"
+        return (try? String(decoding: e.encode(self), as: UTF8.self)) ?? "{}" // strings, ints and an enum always encode
     }
 
     /// Unreadable or empty JSON is an empty filter.

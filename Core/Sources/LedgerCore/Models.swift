@@ -43,6 +43,7 @@ public struct Issue: Codable, FetchableRecord, Sendable, Equatable, Identifiable
     public var linearId: String?
 
     public var identifier: String { number.map { "MOR-\($0)" } ?? "MOR-?" }
+    /// Writes are validated (Ops), so an unreadable rule can only come from an older build; it reads as no repeat.
     public var recurrence: Recurrence? { recur.flatMap { try? JSONDecoder().decode(Recurrence.self, from: Data($0.utf8)) } }
 }
 

@@ -39,6 +39,7 @@ public struct SyncSettings: Equatable, Codable, Sendable {
     }
 
     /// {"url": "...", "token": "...", "hostHeader": "..."}
+    /// No file (the usual case) or an unreadable one means no settings from it; the next source or Settings decides.
     public static func fromFile(_ url: URL?) -> SyncSettings? {
         guard let url, let data = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(SyncSettings.self, from: data) else { return nil }
         let clean = SyncSettings(url: s.url, token: s.token, hostHeader: s.hostHeader)

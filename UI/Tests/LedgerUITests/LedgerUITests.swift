@@ -344,6 +344,59 @@ struct FailingTransport: SyncTransport {
         #expect(m.syncError == nil && m.lastSync != nil)
     }
 
+    /// Synchronous on purpose: inside an async test, `db.write` would pick GRDB's async overload.
+    func execute(_ m: LedgerModel, _ sql: String) throws { try m.ledger.db.write { try $0.execute(sql: sql) } }
+
+    @Test func failedReadKeepsTheListAndSaysSoUntilRetried() throws {
+        let m = try model()
+        let kept = try #require(m.create(title: "Already on screen"))
+        // Hide a table the lists read, so every read fails the way a damaged or locked store would.
+        try execute(m, "ALTER TABLE savedViews RENAME TO savedViewsAside")
+        m.refresh()
+        #expect(m.loadError == LedgerModel.loadFailedMessage)
+        #expect(m.issues.map(\.id) == [kept.id])
+        m.reload()
+        #expect(m.loadError != nil)
+        try execute(m, "ALTER TABLE savedViewsAside RENAME TO savedViews")
+        m.reload()
+        #expect(m.loadError == nil)
+    }
+
+    @Test func aReadAfterTheObservationFailedStartsItAgain() async throws {
+        let m = try model()
+        // A write from elsewhere (a sync pull, the CLI) while reads fail ends GRDB's observation.
+        try execute(m, "ALTER TABLE savedViews RENAME TO savedViewsAside")
+        _ = try m.ledger.createIssue(title: "Written while reads fail")
+        for _ in 0 ..< 50 where m.loadError == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(m.loadError != nil)
+        try execute(m, "ALTER TABLE savedViewsAside RENAME TO savedViews")
+        // An edit's read (not only the retry button) clears the notice, and must bring the observation back with it.
+        m.create(title: "Edited instead of retrying")
+        #expect(m.loadError == nil)
+        let later = try m.ledger.createIssue(title: "Written by the CLI")
+        for _ in 0 ..< 50 where m.issue(later.id) == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(m.issue(later.id) != nil)
+    }
+
+    @Test func failedWritesAreShownNotDropped() throws {
+        let m = try model()
+        m.createLabel("Home")
+        let label = try #require(m.labels.first)
+        try execute(m, "ALTER TABLE labels RENAME TO labelsAside")
+        m.createLabel("Garden")
+        #expect(m.error != nil)
+        m.error = nil
+        m.deleteLabel(label.id)
+        #expect(m.error != nil)
+        #expect(m.labels.map(\.id) == [label.id])
+    }
+
+    @Test func logKindsLeaveOutTypedText() {
+        #expect(Log.kind(LedgerError.invalid("Buy milk for the party")) == "LedgerError.invalid")
+        #expect(Log.kind(SyncHTTPError.status(401, "token abc refused")) == "hub status 401")
+        #expect(Log.kind(URLError(.timedOut)) == "URLError \(URLError.Code.timedOut.rawValue)")
+    }
+
     @Test func localEditSyncsAfterTheDelay() async throws {
         let hub = SyncHub(ledger: try makeLedger("hub"))
         let m = try model(DirectTransport(hub: hub), delay: .milliseconds(50))

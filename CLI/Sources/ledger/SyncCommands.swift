@@ -14,6 +14,7 @@ struct SyncConfig: Codable, Equatable {
         URL(fileURLWithPath: (path as NSString).deletingLastPathComponent).appendingPathComponent("sync.json")
     }
 
+    /// No file means sync isn't set up; `ledger sync` then says so and how to set it up.
     static func load(besideDatabaseAt path: String) -> SyncConfig? {
         try? JSONDecoder().decode(SyncConfig.self, from: Data(contentsOf: file(besideDatabaseAt: path)))
     }

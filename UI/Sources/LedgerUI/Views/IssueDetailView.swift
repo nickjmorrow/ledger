@@ -11,7 +11,7 @@ struct Autosave: ViewModifier {
         content
             .task(id: text) {
                 guard text != original else { return }
-                try? await Task.sleep(for: .milliseconds(600))
+                try? await Task.sleep(for: .milliseconds(600)) // throws only when cancelled, checked next
                 if !Task.isCancelled { save(text) }
             }
             .onDisappear { if text != original { save(text) } }

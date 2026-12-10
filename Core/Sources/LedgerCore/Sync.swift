@@ -207,7 +207,7 @@ public struct SyncHTTP: Sendable {
                 guard let since = Int64(query["since"] ?? "0") else { return text(400, "bad since") }
                 return json(try hub.pull(since: since))
             case ("POST", "/sync/push"):
-                guard let b = try? JSONDecoder().decode(PushBody.self, from: body) else { return text(400, "bad body") }
+                guard let b = try? JSONDecoder().decode(PushBody.self, from: body) else { return text(400, "bad body") } // the device sees the 400
                 try hub.push(device: b.device, rows: b.rows)
                 return Response(status: 200, body: Data("{}".utf8))
             default: return text(404, "not found")
@@ -216,6 +216,7 @@ public struct SyncHTTP: Sendable {
     }
 
     private func text(_ status: Int, _ s: String) -> Response { Response(status: status, contentType: "text/plain", body: Data(s.utf8)) }
+    /// Our response types always encode; "null" only keeps the signature non-throwing.
     private func json<T: Encodable>(_ v: T) -> Response { Response(status: 200, body: (try? JSONEncoder().encode(v)) ?? Data("null".utf8)) }
 }
 

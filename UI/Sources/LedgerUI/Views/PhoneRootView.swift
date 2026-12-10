@@ -1,5 +1,6 @@
 #if os(iOS)
 import LedgerCore
+import os
 import SharedUI
 import SwiftUI
 
@@ -47,6 +48,7 @@ public struct PhoneRootView: View {
     private func page(_ s: Scope, _ index: Int) -> some View {
         NavigationStack(path: $paths[index]) {
             PhonePage(scope: s)
+                .safeAreaInset(edge: .top) { LoadNotice() }
                 .navigationDestination(for: String.self) { IssueDetailView(id: $0).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar) }
         }
     }
@@ -149,7 +151,11 @@ private struct PhoneList: View {
         let q = search.trimmingCharacters(in: .whitespaces)
         if !q.isEmpty {
             var f = IssueFilter(); f.text = q
-            return (try? model.ledger.issues(f)) ?? []
+            // A failed search shows no matches and is logged; typing again retries it.
+            do { return try model.ledger.issues(f) } catch {
+                Log.store.error("search failed: \(Log.kind(error), privacy: .public)")
+                return []
+            }
         }
         switch scope {
         case .inbox: return model.issues.filter { $0.status == .inbox }

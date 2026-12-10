@@ -202,6 +202,99 @@ func make(_ device: String, clock: TestClock = TestClock()) throws -> Ledger {
     }
 }
 
+/// A transport that fails the way a hub can: refuses a push, or answers the first page of a pull and then drops.
+final class FlakyTransport: SyncTransport, @unchecked Sendable {
+    let hub: SyncHub
+    var failPush = false, failPullAfterPages: Int?
+    private var pages = 0
+    init(hub: SyncHub) { self.hub = hub }
+
+    func push(device: String, rows: [SyncRow]) async throws {
+        if failPush { throw SyncHTTPError.status(503, "busy") }
+        try hub.push(device: device, rows: rows)
+    }
+
+    func pull(since: Int64) async throws -> [SyncRow] {
+        if let n = failPullAfterPages, pages >= n { throw URLError(.networkConnectionLost) }
+        pages += 1
+        return try hub.pull(since: since)
+    }
+}
+
+/// Answers every request to the stubbed session with one status and body.
+final class StubProtocol: URLProtocol {
+    nonisolated(unsafe) static var status = 200
+    nonisolated(unsafe) static var body = Data()
+    override class func canInit(with _: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
+    override func startLoading() {
+        let resp = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+
+    static func session() -> URLSession {
+        let c = URLSessionConfiguration.ephemeral
+        c.protocolClasses = [StubProtocol.self]
+        return URLSession(configuration: c)
+    }
+}
+
+@Suite(.serialized) struct SyncFailureTests {
+    @Test func refusedPushKeepsChangesForTheNextSync() async throws {
+        let hub = SyncHub(ledger: try make("hub"))
+        let a = try make("A")
+        let t = FlakyTransport(hub: hub)
+        _ = try a.createIssue(title: "Kept for later")
+        t.failPush = true
+        await #expect(throws: SyncHTTPError.status(503, "busy")) { try await a.sync(with: t) }
+        #expect(try a.dirtyRows().count == 1)
+        #expect(try hub.ledger.issues(.init()).isEmpty)
+        t.failPush = false
+        let r = try await a.sync(with: t)
+        #expect(r.pushed == 1)
+        #expect(try a.dirtyRows().isEmpty)
+        #expect(try hub.ledger.issues(.init()).count == 1)
+    }
+
+    @Test func droppedPullResumesFromTheLastPageApplied() async throws {
+        let hub = SyncHub(ledger: try make("hub"))
+        let a = try make("A"), b = try make("B")
+        var all = IssueFilter(); all.limit = 10000
+        for n in 0 ..< SyncHub.pageSize + 5 { _ = try a.createIssue(title: "issue \(n)") }
+        _ = try await a.sync(with: DirectTransport(hub: hub))
+        let t = FlakyTransport(hub: hub)
+        t.failPullAfterPages = 1
+        await #expect(throws: URLError.self) { try await b.sync(with: t) }
+        let cursor = Int64(try b.meta("hubSeq") ?? "0") ?? 0
+        #expect(cursor > 0)
+        #expect(try b.issues(all).count == SyncHub.pageSize)
+        t.failPullAfterPages = nil
+        let r = try await b.sync(with: t)
+        #expect(r.pulled == 5)
+        #expect(Int64(try b.meta("hubSeq") ?? "0") ?? 0 > cursor)
+        #expect(try b.issues(all).count == SyncHub.pageSize + 5)
+    }
+
+    @Test func httpTransportReportsTheHubsStatus() async throws {
+        let t = HTTPSyncTransport(baseURL: URL(string: "http://hub.test")!, token: "t", session: StubProtocol.session())
+        StubProtocol.status = 401
+        StubProtocol.body = Data("unauthorized".utf8)
+        await #expect(throws: SyncHTTPError.status(401, "unauthorized")) { _ = try await t.pull(since: 0) }
+        await #expect(throws: SyncHTTPError.status(401, "unauthorized")) { try await t.push(device: "A", rows: []) }
+    }
+
+    @Test func httpTransportRejectsAnUnreadableReply() async throws {
+        let t = HTTPSyncTransport(baseURL: URL(string: "http://hub.test")!, token: "t", session: StubProtocol.session())
+        StubProtocol.status = 200
+        StubProtocol.body = Data("<html>proxy error</html>".utf8)
+        await #expect(throws: DecodingError.self) { _ = try await t.pull(since: 0) }
+    }
+}
+
 @Suite struct ImportTests {
     let issues = Data("""
     {"issues":[

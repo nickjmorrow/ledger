@@ -141,3 +141,15 @@ struct CycleHeader: View {
         }
     }
 }
+
+/// Shown when the lists couldn't be read from the database: says so plainly, without blame, and offers a retry.
+struct LoadNotice: View {
+    @Environment(LedgerModel.self) private var model
+
+    var body: some View {
+        if let message = model.loadError {
+            Notice("Couldn't load your issues", message: message, tone: .warning, actionTitle: "Try again", action: { model.reload() })
+                .padding(.horizontal, Space.l).padding(.top, Space.s)
+        }
+    }
+}

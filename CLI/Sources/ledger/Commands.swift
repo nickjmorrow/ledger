@@ -42,7 +42,7 @@ extension Ledger {
         let cycles = Dictionary(try self.cycles().map { ($0.id, $0.number) }, uniquingKeysWith: { a, _ in a })
         return try issues.map { i in
             var parent: String?
-            if let p = i.parentId { parent = try? issue(p).identifier }
+            if let p = i.parentId { parent = try? issue(p).identifier } // a deleted parent is shown as none
             var subs: [String]?
             if withSubIssues {
                 var f = IssueFilter(); f.parentId = i.id; f.includeArchived = true
@@ -79,6 +79,7 @@ extension Ledger {
 }
 
 private func ids(_ names: [String], _ f: Ledger) throws -> [String] { try names.map(f.labelId) }
+/// [String] always encodes.
 private func json(_ ids: [String]) -> SyncValue { .text(String(decoding: (try? JSONEncoder().encode(ids)) ?? Data("[]".utf8), as: UTF8.self)) }
 
 // MARK: issue input (flags or --json)
@@ -96,7 +97,7 @@ extension IssueInput {
         let s: String
         init(from d: Decoder) throws {
             let c = try d.singleValueContainer()
-            if let i = try? c.decode(Int.self) { s = String(i) } else { s = try c.decode(String.self) }
+            if let i = try? c.decode(Int.self) { s = String(i) } else { s = try c.decode(String.self) } // a number or, failing that, a string
         }
     }
 

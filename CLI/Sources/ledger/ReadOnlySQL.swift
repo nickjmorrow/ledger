@@ -7,6 +7,7 @@ enum SQLValue: Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
+        // Tries each JSON type in turn; a miss is the expected way to find the right one.
         if c.decodeNil() { self = .null }
         else if let i = try? c.decode(Int64.self) { self = .int(i) }
         else if let d = try? c.decode(Double.self) { self = .double(d) }

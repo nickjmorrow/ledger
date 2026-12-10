@@ -143,6 +143,7 @@ extension Ledger {
         if let s = f["status"]?.string, Status(rawValue: s) == nil { throw LedgerError.invalid("status must be one of \(Status.allCases.map(\.rawValue).joined(separator: ", "))") }
         if let p = f["priority"]?.integer, !(0...4).contains(p) { throw LedgerError.invalid("priority must be 0 (none) to 4 (low)") }
         if let d = f["dueDate"]?.string, date(fromDay: d) == nil || d.count != 10 { throw LedgerError.invalid("dueDate must look like 2026-11-15") }
+        // These try? are validation probes: a failed decode is reported as the thrown error below.
         if let l = f["labels"]?.string, (try? JSONDecoder().decode([String].self, from: Data(l.utf8))) == nil { throw LedgerError.invalid("labels must be a JSON array of label ids") }
         if let r = f["recur"]?.string, (try? JSONDecoder().decode(Recurrence.self, from: Data(r.utf8))) == nil {
             throw LedgerError.invalid("recur must look like {\"every\":\"week\",\"interval\":1}")

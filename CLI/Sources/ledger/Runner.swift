@@ -50,6 +50,7 @@ enum Runner {
     }
 
     private static func errorJSON(_ message: String) -> String {
+        // A one-string dictionary always serializes.
         let data = (try? JSONSerialization.data(withJSONObject: ["error": message.trimmingCharacters(in: .whitespacesAndNewlines)], options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self) + "\n"
     }

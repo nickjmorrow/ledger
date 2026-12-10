@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import LedgerCore
 import Observation
+import os
 import SharedUI
 
 public enum Scope: Hashable, Sendable {
@@ -45,6 +46,8 @@ public final class LedgerModel {
     public var composeStatus: Status = .inbox
     public var deleting: Issue?
     public var error: String?
+    /// Set when the lists couldn't be read from the database; what's on screen may be out of date until `reload()` works.
+    public private(set) var loadError: String?
     @ObservationIgnored private var searchHits: Set<String> = []
 
     // Sync.
@@ -58,6 +61,8 @@ public final class LedgerModel {
     @ObservationIgnored private var debounce: Task<Void, Never>?
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var observation: AnyDatabaseCancellable?
+    @ObservationIgnored private var observationGeneration = 0
+    @ObservationIgnored private var observing = false
 
     public init(ledger: Ledger, settings: SyncSettings? = nil, transport: SyncTransport? = nil, defaults: UserDefaults = .standard, syncDelay: Duration = .seconds(2)) {
         self.ledger = ledger
@@ -66,10 +71,25 @@ public final class LedgerModel {
         self.settings = settings
         self.transport = transport ?? settings?.transport()
         layout = Layout(rawValue: defaults.string(forKey: "layout") ?? "") ?? .list
-        currentCycleID = (try? ledger.rollCycles())?.id
-        if let s = try? Self.snapshot(ledger.db) { load(s) }
+        rollCycles()
+        refresh()
+    }
+
+    /// GRDB ends an observation at its first error, so the next successful read starts a new one. An error from an older
+    /// observation that arrives after that is ignored, so the notice doesn't come back for a failure already recovered from.
+    private func observe() {
+        observing = true
+        observationGeneration += 1
+        let generation = observationGeneration
         observation = ValueObservation.tracking { try Self.snapshot($0) }
-            .start(in: ledger.db, onError: { [weak self] e in Task { @MainActor in self?.error = "\(e)" } }, onChange: { [weak self] s in MainActor.assumeIsolated { self?.load(s) } })
+            .start(in: ledger.db, onError: { [weak self] e in
+                Task { @MainActor in
+                    guard let self, generation == self.observationGeneration else { return }
+                    self.observing = false
+                    self.readFailed(e, during: "observation")
+                }
+            },
+                   onChange: { [weak self] s in MainActor.assumeIsolated { self?.load(s); self?.loadError = nil } })
     }
 
     /// The database at $LEDGER_DB, else the app's Application Support folder, with sync from Settings, Info.plist or sync.json.
@@ -108,6 +128,37 @@ public final class LedgerModel {
             views: try SavedView.fetchAll(db, sql: "SELECT * FROM savedViews WHERE deleted = 0 ORDER BY sortOrder, name"))
     }
 
+    static let loadFailedMessage = "What you see may be out of date."
+
+    /// The retry behind the "couldn't load" notice.
+    public func reload() { refresh() }
+
+    /// Reads the lists. A failed read keeps what's on screen and says so, rather than leaving a stale list that looks current;
+    /// a good one clears the notice and, if a failure had ended the observation, starts it again so the lists stay current.
+    func refresh() {
+        do {
+            load(try Self.snapshot(ledger.db))
+            loadError = nil
+            if !observing { observe() }
+        } catch { readFailed(error, during: "refresh") }
+    }
+
+    private func readFailed(_ e: Error, during step: String) {
+        loadError = Self.loadFailedMessage
+        Log.store.error("lists not read (\(step, privacy: .public)): \(Log.kind(e), privacy: .public)")
+    }
+
+    /// Shows a failed write to the person (the alert) and logs its kind with the record's id, never its text.
+    private func writeFailed(_ e: Error, _ action: String, id: String? = nil) {
+        error = "\(e)"
+        Log.store.error("\(action, privacy: .public) \(id ?? "-", privacy: .public) failed: \(Log.kind(e), privacy: .public)")
+    }
+
+    /// Opens or rolls cycles. A failure keeps the cycle we had: the lists still work, the cycle header may lag a day.
+    private func rollCycles() {
+        do { currentCycleID = try ledger.rollCycles().id } catch { Log.store.error("cycles not rolled: \(Log.kind(error), privacy: .public)") }
+    }
+
     func load(_ s: Snapshot) {
         issues = s.issues; labels = s.labels; projects = s.projects; cycles = s.cycles; views = s.views
         byID = Dictionary(uniqueKeysWithValues: s.issues.map { ($0.id, $0) })
@@ -138,7 +189,12 @@ public final class LedgerModel {
     func refreshSearch() {
         let t = searchText.trimmingCharacters(in: .whitespaces)
         var f = IssueFilter(); f.text = t; f.limit = 1000
-        searchHits = t.isEmpty ? [] : Set((try? ledger.issues(f))?.map(\.id) ?? [])
+        guard !t.isEmpty else { searchHits = []; return }
+        do { searchHits = Set(try ledger.issues(f).map(\.id)) } catch {
+            // A failed search shows no matches; there's nothing to retry but typing again.
+            searchHits = []
+            Log.store.error("search failed: \(Log.kind(error), privacy: .public)")
+        }
     }
 
     public var scopeIssues: [Issue] {
@@ -263,7 +319,7 @@ public final class LedgerModel {
 
     @discardableResult
     public func edit(_ id: String, _ fields: [String: SyncValue]) -> Issue? {
-        do { let i = try ledger.edit(id, fields); localEdit(); return i } catch { self.error = "\(error)"; return nil }
+        do { let i = try ledger.edit(id, fields); localEdit(); return i } catch { writeFailed(error, "edit", id: id); return nil }
     }
 
     public func setStatus(_ i: Issue, _ s: Status) { edit(i.id, ["status": .text(s.rawValue)]) }
@@ -273,12 +329,13 @@ public final class LedgerModel {
     public func setCycle(_ i: Issue, _ id: String?) { edit(i.id, ["cycleId": id.map { .text($0) } ?? .null]) }
     public func setParent(_ i: Issue, _ id: String?) { edit(i.id, ["parentId": id.map { .text($0) } ?? .null]) }
     public func setRecurrence(_ i: Issue, _ r: Recurrence?) {
+        // Encoding a Recurrence (an enum and an Int) can't fail.
         edit(i.id, ["recur": r.flatMap { try? String(decoding: JSONEncoder().encode($0), as: UTF8.self) }.map { .text($0) } ?? .null])
     }
     public func toggleLabel(_ i: Issue, _ lid: String) {
         var l = i.labels
         if let at = l.firstIndex(of: lid) { l.remove(at: at) } else { l.append(lid) }
-        edit(i.id, ["labels": .text(String(decoding: (try? JSONEncoder().encode(l)) ?? Data("[]".utf8), as: UTF8.self))])
+        edit(i.id, ["labels": .text(String(decoding: (try? JSONEncoder().encode(l)) ?? Data("[]".utf8), as: UTF8.self))]) // [String] always encodes
     }
 
     @discardableResult
@@ -289,7 +346,7 @@ public final class LedgerModel {
             let i = try ledger.createIssue(title: title, f)
             localEdit()
             return i
-        } catch { self.error = "\(error)"; return nil }
+        } catch { writeFailed(error, "create issue"); return nil }
     }
 
     /// A new issue from the composer or quick add; `text` may carry plain phrases ("tomorrow high priority") and shorthand, see `QuickAdd`.
@@ -300,6 +357,7 @@ public final class LedgerModel {
         if !notes.isEmpty { f["description"] = .text(notes) }
         if let d = q.due { f["dueDate"] = .text(d) }
         if let p = q.priority { f["priority"] = .int(Int64(p)) }
+        // The JSON here is ours ([String] and Recurrence encode, and `extra` labels come from the composer), so try? can't hide a failure.
         if let r = q.recurrence, let json = try? JSONEncoder().encode(r) { f["recur"] = .text(String(decoding: json, as: UTF8.self)) }
         if let projectID { f["projectId"] = .text(projectID) }
         if let parentID { f["parentId"] = .text(parentID) }
@@ -313,44 +371,57 @@ public final class LedgerModel {
     public func delete(_ i: Issue) {
         let order = navigationOrder
         let next = order.firstIndex(of: i.id).flatMap { order.indices.contains($0 + 1) ? order[$0 + 1] : ($0 > 0 ? order[$0 - 1] : nil) }
-        do { try ledger.deleteIssue(i.id); localEdit(); if selectedID == i.id { select(next, open: detailOpen) } } catch { self.error = "\(error)" }
+        do { try ledger.deleteIssue(i.id); localEdit(); if selectedID == i.id { select(next, open: detailOpen) } } catch { writeFailed(error, "delete issue", id: i.id) }
     }
 
     public func createLabel(_ name: String) {
         let n = name.trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { return }
-        _ = try? ledger.putLabel(name: n, color: StoredColor.swatches[labels.count % StoredColor.swatches.count]); localEdit()
+        do { _ = try ledger.putLabel(name: n, color: StoredColor.swatches[labels.count % StoredColor.swatches.count]); localEdit() } catch { writeFailed(error, "create label") }
     }
 
     public func updateLabel(_ id: String, name: String? = nil, color: String? = nil) {
         guard let l = label(id) else { return }
         let n = (name ?? l.name).trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { return }
-        do { _ = try ledger.putLabel(id: id, name: n, color: color); localEdit() } catch { self.error = "\(error)" }
+        do { _ = try ledger.putLabel(id: id, name: n, color: color); localEdit() } catch { writeFailed(error, "update label", id: id) }
     }
 
-    public func deleteLabel(_ id: String) { try? ledger.delete(.labels, id: id); if scope == .label(id) { go(.all) }; localEdit() }
+    public func deleteLabel(_ id: String) {
+        do { try ledger.delete(.labels, id: id) } catch { writeFailed(error, "delete label", id: id); return }
+        if scope == .label(id) { go(.all) }
+        localEdit()
+    }
 
     public func saveProject(id: String? = nil, name: String, color: String, description: String, status: String) {
         do {
             _ = try ledger.putProject(id: id, ["name": .text(name), "color": .text(color), "description": .text(description), "status": .text(status)])
             localEdit()
-        } catch { self.error = "\(error)" }
+        } catch { writeFailed(error, "save project", id: id) }
     }
 
-    public func deleteProject(_ id: String) { try? ledger.delete(.projects, id: id); if scope == .project(id) { go(.projects) }; localEdit() }
+    public func deleteProject(_ id: String) {
+        do { try ledger.delete(.projects, id: id) } catch { writeFailed(error, "delete project", id: id); return }
+        if scope == .project(id) { go(.projects) }
+        localEdit()
+    }
 
     public func saveView(name: String) {
-        if let v = try? ledger.putView(["name": .text(name), "filter": .text(filter.encoded()), "layout": .text(layout.rawValue), "sortOrder": .double(Double(views.count))]) {
+        do {
+            let v = try ledger.putView(["name": .text(name), "filter": .text(filter.encoded()), "layout": .text(layout.rawValue), "sortOrder": .double(Double(views.count))])
             localEdit(); go(.view(v.id))
-        }
+        } catch { writeFailed(error, "save view") }
     }
 
     public func updateView(_ id: String) {
-        _ = try? ledger.putView(id: id, ["filter": .text(filter.encoded()), "layout": .text(layout.rawValue)]); localEdit()
+        do { _ = try ledger.putView(id: id, ["filter": .text(filter.encoded()), "layout": .text(layout.rawValue)]); localEdit() } catch { writeFailed(error, "update view", id: id) }
     }
 
-    public func deleteView(_ id: String) { try? ledger.delete(.savedViews, id: id); if scope == .view(id) { go(.all) }; localEdit() }
+    public func deleteView(_ id: String) {
+        do { try ledger.delete(.savedViews, id: id) } catch { writeFailed(error, "delete view", id: id); return }
+        if scope == .view(id) { go(.all) }
+        localEdit()
+    }
 
     /// True when the open saved view's filter or layout differs from what's stored.
     public var viewChanged: Bool {
@@ -370,11 +441,11 @@ public final class LedgerModel {
     }
 
     public func localEdit() {
-        if let s = try? Self.snapshot(ledger.db) { load(s) }
+        refresh()
         guard transport != nil else { return }
         debounce?.cancel()
         debounce = Task { [weak self, syncDelay] in
-            try? await Task.sleep(for: syncDelay)
+            try? await Task.sleep(for: syncDelay) // throws only when cancelled, checked next
             guard !Task.isCancelled else { return }
             await self?.syncNow()
         }
@@ -385,10 +456,14 @@ public final class LedgerModel {
         if syncing { return }
         syncing = true
         do {
-            _ = try await ledger.sync(with: transport)
+            let r = try await ledger.sync(with: transport)
             lastSync = Date(); syncError = nil
-            currentCycleID = (try? ledger.rollCycles())?.id ?? currentCycleID
-        } catch { syncError = Self.describe(error) }
+            Log.sync.info("synced: pushed \(r.pushed, privacy: .public), pulled \(r.pulled, privacy: .public)")
+            rollCycles()
+        } catch {
+            syncError = Self.describe(error)
+            Log.sync.error("sync failed: \(Log.kind(error), privacy: .public)")
+        }
         syncing = false
     }
 
@@ -400,12 +475,12 @@ public final class LedgerModel {
 
     /// Syncs on launch, on foreground (call `start()` again) and every minute while the app is open.
     public func start(interval: Duration = .seconds(60)) {
-        currentCycleID = (try? ledger.rollCycles())?.id ?? currentCycleID
+        rollCycles()
         loop?.cancel()
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.syncNow()
-                try? await Task.sleep(for: interval)
+                try? await Task.sleep(for: interval) // throws only when cancelled, which ends the loop
             }
         }
     }
