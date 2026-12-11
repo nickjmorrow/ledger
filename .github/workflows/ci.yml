@@ -29,7 +29,7 @@ jobs:
           restore-keys: spm-${{ runner.os }}-
       - run: brew install swiftformat swiftlint
       - run: swift --version
-      - run: scripts/check
+      - run: scripts/check --no-build
 
   apps:
     name: Build apps (macOS + iOS)
