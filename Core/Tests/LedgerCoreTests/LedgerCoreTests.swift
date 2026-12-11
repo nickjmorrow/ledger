@@ -279,7 +279,7 @@ final class StubProtocol: URLProtocol {
         #expect(try b.issues(all).count == SyncHub.pageSize + 5)
     }
 
-    @Test func httpTransportReportsTheHubsStatus() async throws {
+    @Test func httpTransportReportsTheHubsStatus() async {
         let t = HTTPSyncTransport(baseURL: URL(string: "http://hub.test")!, token: "t", session: StubProtocol.session())
         StubProtocol.status = 401
         StubProtocol.body = Data("unauthorized".utf8)
@@ -287,7 +287,7 @@ final class StubProtocol: URLProtocol {
         await #expect(throws: SyncHTTPError.status(401, "unauthorized")) { try await t.push(device: "A", rows: []) }
     }
 
-    @Test func httpTransportRejectsAnUnreadableReply() async throws {
+    @Test func httpTransportRejectsAnUnreadableReply() async {
         let t = HTTPSyncTransport(baseURL: URL(string: "http://hub.test")!, token: "t", session: StubProtocol.session())
         StubProtocol.status = 200
         StubProtocol.body = Data("<html>proxy error</html>".utf8)
