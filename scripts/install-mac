@@ -1,0 +1,39 @@
+#!/bin/sh
+# Builds the Mac app and installs it the one safe way. This file is shared-ui's templates/install-mac, synced into
+# every Mac app by shared-ui's scripts/sync-install: don't edit it here, change it in shared-ui. What is the app's own
+# goes in scripts/install-mac.conf beside it.
+#
+# Usage: scripts/install-mac [Release|Debug]   (default Release)
+#
+# The build goes through SharedUI's install-mac-app, from the SharedUI revision the app pins: with the app running it
+# is staged beside it (.<Name>.app.staged) and the app swaps it in by itself (LiveReload); with none running it is
+# installed at once. A running app is never quit and its bundle never written. Never install any other way: no cp,
+# ditto, rsync or mv into /Applications, and no pkill, killall or osascript quit.
+#
+# scripts/install-mac.conf is sourced shell. It defines:
+#   mac_build CONFIG   builds the app in that configuration and sets BUILT to the built .app (required)
+# and may set:
+#   DEST               where it goes (default /Applications/<the built app's name>)
+set -eu
+cd "$(dirname "$0")/.."
+config=${1:-Release}
+case "$config" in Release | Debug) ;; *) echo "usage: scripts/install-mac [Release|Debug]"; exit 2 ;; esac
+
+BUILT='' DEST=''
+[ -f scripts/install-mac.conf ] || { echo "scripts/install-mac.conf is missing: see shared-ui's docs/live-reload.md"; exit 1; }
+# shellcheck source=/dev/null
+. scripts/install-mac.conf
+command -v mac_build >/dev/null 2>&1 || { echo "scripts/install-mac.conf must define mac_build()"; exit 1; }
+
+mac_build "$config"
+[ -n "$BUILT" ] && [ -d "$BUILT" ] || { echo "mac_build didn't set BUILT to a built .app"; exit 1; }
+
+shared_ui=$(scripts/check --shared-ui-path) || { echo "scripts/check can't say where SharedUI is: sync it (shared-ui's scripts/sync-check)"; exit 1; }
+installer="$shared_ui/scripts/install-mac-app"
+# Only the guard from 0.10.0 on: older ones match the running app by one path spelling only.
+grep -q "lsof -t +D" "$installer" 2>/dev/null || { echo "nothing installed: SharedUI at this pin has an older install-mac-app; move the app to SharedUI 0.10.0 or later"; exit 1; }
+if [ -n "$DEST" ]; then
+    "$installer" "$BUILT" "$DEST"
+else
+    "$installer" "$BUILT"
+fi

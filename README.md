@@ -56,9 +56,12 @@ CLI/.build/release/ledger summary
 **Mac app**
 
 ```bash
-scripts/build-mac.sh        # generates App/Ledger.xcodeproj and builds into App/build.noindex
+scripts/build-mac.sh        # generates App/Ledger.xcodeproj and builds into App/build.noindex (build only)
+scripts/install-mac         # builds Release and installs /Applications/Ledger.app (scripts/install-mac [Release|Debug])
 open -n --env LEDGER_DB=/tmp/ledger-demo.sqlite App/build.noindex/Build/Products/Debug/Ledger.app
 ```
+
+`scripts/install-mac` is shared-ui's install template: with Ledger running it stages the build beside it and the app swaps it in by itself (LiveReload); it never quits the app or copies into `/Applications` by hand. Never install with `cp`, `ditto` or `rsync`.
 
 Without `LEDGER_DB` the CLI and the installed apps use `~/Library/Application Support/Ledger/ledger.sqlite`. A `LEDGER_DB` database never syncs from the apps unless `LEDGER_SYNC=1`.
 
