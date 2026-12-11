@@ -28,8 +28,57 @@ command -v mac_build >/dev/null 2>&1 || { echo "scripts/install-mac.conf must de
 mac_build "$config"
 [ -n "$BUILT" ] && [ -d "$BUILT" ] || { echo "mac_build didn't set BUILT to a built .app"; exit 1; }
 
-shared_ui=$(scripts/check --shared-ui-path) || { echo "scripts/check can't say where SharedUI is: sync it (shared-ui's scripts/sync-check)"; exit 1; }
-installer="$shared_ui/scripts/install-mac-app"
+# SharedUI at the pinned revision, fetched into the same cache scripts/check uses. This function is templates/check's
+# own, copied (scripts/test-template checks the two match), so an app whose scripts/check isn't the template yet
+# installs the same way.
+shared_ui_fetch() {
+    pin=$(python3 - <<'PY'
+import json, re, subprocess
+files = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.splitlines()
+key = lambda v: tuple(int(n) for n in re.findall(r"\d+", v or "0"))
+found = []
+for f in files:
+    if f.endswith("Package.resolved"):
+        try:
+            data = json.load(open(f))
+        except ValueError:
+            continue
+        for p in data.get("pins") or data.get("object", {}).get("pins", []):
+            if p.get("identity") == "shared-ui" or "nickjmorrow/shared-ui" in p.get("repositoryURL", ""):
+                state = p.get("state", {})
+                if state.get("revision"):
+                    found.append((key(state.get("version")), state["revision"]))
+if found:
+    print(max(found)[1]); raise SystemExit
+url = r"nickjmorrow/shared-ui(?:\.git)?"
+versions = []
+for f in files:
+    if f.endswith(("Package.swift", "project.yml")):
+        text = open(f).read()
+        for pattern in (url + r'"\s*,\s*(?:from|exact):\s*"([\d.]+)"',
+                        url + r'\s*,\s*(?:from|exactVersion|minorVersion):\s*"?([\d.]+)',
+                        url + r'\s*\n\s*(?:from|exactVersion|minorVersion|version):\s*"?([\d.]+)'):
+            versions += re.findall(pattern, text)
+if versions:
+    print(max(versions, key=key))
+PY
+)
+    [ -n "$pin" ] || { echo "No SharedUI pin found in a tracked Package.resolved, Package.swift or project.yml"; exit 1; }
+    cache="${SHARED_UI_CACHE:-${XDG_CACHE_HOME:-$HOME/Library/Caches}/shared-ui}/$pin"
+    if [ ! -x "$cache/lint/shared-ui-lint" ]; then
+        # Fetched into a folder of this run's own, then renamed into place in one step: two checks starting at once
+        # never share a half-fetched folder, and the one that loses the rename uses the winner's.
+        mkdir -p "$(dirname "$cache")"
+        part=$(mktemp -d "$cache.part.XXXXXX")
+        git init -q "$part"
+        git -C "$part" fetch -q --depth 1 https://github.com/nickjmorrow/shared-ui "$pin"
+        git -C "$part" checkout -q FETCH_HEAD
+        python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$part" "$cache" 2>/dev/null || rm -rf "${part:?}"
+    fi
+}
+
+shared_ui_fetch >&2
+installer="$cache/scripts/install-mac-app"
 # Only the guard from 0.10.0 on: older ones match the running app by one path spelling only.
 grep -q "lsof -t +D" "$installer" 2>/dev/null || { echo "nothing installed: SharedUI at this pin has an older install-mac-app; move the app to SharedUI 0.10.0 or later"; exit 1; }
 if [ -n "$DEST" ]; then
