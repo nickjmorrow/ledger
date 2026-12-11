@@ -16,13 +16,12 @@ struct Provider: TimelineProvider {
     }
 }
 
-/// The widget on the earth plate: the app's plate icon in the element's ring beside "Today", and
-/// today's issues under it.
+/// The widget on the earth plate: "Today" over today's issues.
 struct WidgetView: View {
     let entry: Entry
 
     var body: some View {
-        WidgetFrame("Today", element: .earth, icon: Image("Plate"), size: .small) {
+        WidgetFrame("Today", element: .earth, size: .small) {
             TodayRows(titles: entry.snapshot?.titles)
         }
     }
