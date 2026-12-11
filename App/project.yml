@@ -38,6 +38,7 @@ targets:
     sources: [Mac]
     dependencies:
       - package: LedgerUI
+      - package: SharedUI
     info:
       path: Mac/Info.plist
       properties:

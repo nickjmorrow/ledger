@@ -7,6 +7,35 @@ import SharedUI
 
 public enum Scope: Hashable, Sendable {
     case inbox, today, cycle(String?), all, projects, project(String), label(String), view(String)
+
+    /// Kept in UserDefaults so the app comes back on the same screen after a relaunch (LiveReload included). A saved
+    /// view isn't kept: it opens through `go`, which needs the views loaded.
+    var stored: String? {
+        switch self {
+        case .inbox: "inbox"
+        case .today: "today"
+        case let .cycle(id): "cycle:" + (id ?? "")
+        case .all: "all"
+        case .projects: "projects"
+        case let .project(id): "project:" + id
+        case let .label(id): "label:" + id
+        case .view: nil
+        }
+    }
+
+    init?(stored: String) {
+        let (kind, id) = stored.firstIndex(of: ":").map { (String(stored[..<$0]), String(stored[stored.index(after: $0)...])) } ?? (stored, "")
+        switch kind {
+        case "inbox": self = .inbox
+        case "today": self = .today
+        case "cycle": self = .cycle(id.isEmpty ? nil : id)
+        case "all": self = .all
+        case "projects": self = .projects
+        case "project" where !id.isEmpty: self = .project(id)
+        case "label" where !id.isEmpty: self = .label(id)
+        default: return nil
+        }
+    }
 }
 
 public enum Layout: String, Sendable { case list, board }
@@ -28,11 +57,11 @@ public final class LedgerModel {
     @ObservationIgnored private var childrenOf: [String: [Issue]] = [:]
 
     // What's on screen.
-    public var scope: Scope = .cycle(nil)
+    public var scope: Scope = .cycle(nil) { didSet { defaults.set(scope.stored, forKey: "scope") } }
     public var layout: Layout = .list { didSet { defaults.set(layout.rawValue, forKey: "layout") } }
     public var filter = ViewFilter()
-    public var selectedID: String?
-    public var detailOpen = false
+    public var selectedID: String? { didSet { defaults.set(selectedID, forKey: "selectedID") } }
+    public var detailOpen = false { didSet { defaults.set(detailOpen, forKey: "detailOpen") } }
     public var searchText = "" { didSet { refreshSearch() } }
     public var searchFocus = 0
     public var searchFocused = false
@@ -71,6 +100,9 @@ public final class LedgerModel {
         self.settings = settings
         self.transport = transport ?? settings?.transport()
         layout = Layout(rawValue: defaults.string(forKey: "layout") ?? "") ?? .list
+        scope = defaults.string(forKey: "scope").flatMap(Scope.init(stored:)) ?? .cycle(nil)
+        selectedID = defaults.string(forKey: "selectedID")
+        detailOpen = selectedID != nil && defaults.bool(forKey: "detailOpen")
         rollCycles()
         refresh()
     }

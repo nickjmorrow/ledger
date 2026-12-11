@@ -1,4 +1,5 @@
 import LedgerUI
+import SharedUI
 import SwiftUI
 
 @main
@@ -7,6 +8,7 @@ struct LedgerMacApp: App {
 
     init() {
         LedgerTheme.install()
+        LiveReload.start()
         do { _model = State(initialValue: try LedgerModel.openDefault()) } catch { fatalError("Can't open the Ledger database: \(error)") }
     }
 

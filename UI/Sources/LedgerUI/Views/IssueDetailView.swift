@@ -78,6 +78,10 @@ private struct DetailBody: View {
         }
         .screenSurface()
         .scrollDismissesKeyboard(.interactively)
+        #if os(macOS)
+            // A title or description still waiting on Autosave, or a sub-issue being typed: no live reload until saved.
+            .holdsLiveReload(title != issue.title || notes != issue.description || !newChild.isEmpty)
+        #endif
     }
 
     // MARK: properties

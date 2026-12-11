@@ -553,3 +553,24 @@ struct FailingTransport: SyncTransport {
         #expect(again.boardColumns == [.todo, .today, .done])
     }
 }
+
+@MainActor @Suite struct ScreenRestoreTests {
+    @Test func screenComesBackAfterRelaunch() throws {
+        let d = UserDefaults(suiteName: UUID().uuidString)!
+        let m = LedgerModel(ledger: try makeLedger(), defaults: d, syncDelay: .seconds(60))
+        m.go(.label("home"))
+        m.select("gone", open: true)
+        let again = LedgerModel(ledger: try makeLedger(), defaults: d, syncDelay: .seconds(60))
+        #expect(again.scope == .label("home"))
+        // The selected issue isn't in this database, so nothing comes back selected or open.
+        #expect(again.selectedID == nil && !again.detailOpen)
+    }
+
+    @Test func storedScopesRoundTrip() {
+        for s: Scope in [.inbox, .today, .cycle(nil), .cycle("c1"), .all, .projects, .project("p:1"), .label("l")] {
+            #expect(s.stored.flatMap(Scope.init(stored:)) == s)
+        }
+        #expect(Scope.view("v").stored == nil)
+        #expect(Scope(stored: "project:") == nil)
+    }
+}
