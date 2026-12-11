@@ -1,6 +1,7 @@
 import Foundation
 import LedgerCore
 import Observation
+import SharedUI
 import Testing
 @testable import LedgerUI
 
@@ -392,9 +393,9 @@ struct FailingTransport: SyncTransport {
     }
 
     @Test func logKindsLeaveOutTypedText() {
-        #expect(Log.kind(LedgerError.invalid("Buy milk for the party")) == "LedgerError.invalid")
-        #expect(Log.kind(SyncHTTPError.status(401, "token abc refused")) == "hub status 401")
-        #expect(Log.kind(URLError(.timedOut)) == "URLError \(URLError.Code.timedOut.rawValue)")
+        #expect(AppLog.kind(LedgerError.invalid("Buy milk for the party")) == "LedgerError.invalid")
+        #expect(AppLog.kind(SyncHTTPError.status(401, "token abc refused")) == "hub status 401")
+        #expect(AppLog.kind(URLError(.timedOut)) == "URLError \(URLError.Code.timedOut.rawValue)")
     }
 
     @Test func localEditSyncsAfterTheDelay() async throws {
@@ -402,9 +403,11 @@ struct FailingTransport: SyncTransport {
         let m = try model(DirectTransport(hub: hub), delay: .milliseconds(50))
         m.create(title: "Soon on the hub")
         #expect(try hub.ledger.issues(.init()).isEmpty)
-        try await Task.sleep(for: .milliseconds(600))
-        #expect(try hub.ledger.issues(.init()).count == 1)
+        // Wait for the sync itself, not a fixed time: a busy machine can take far longer than the delay.
+        let deadline = ContinuousClock.now + .seconds(10)
+        while m.lastSync == nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         #expect(m.lastSync != nil)
+        #expect(try hub.ledger.issues(.init()).count == 1)
     }
 
     @Test func editsKeepListsCurrent() throws {

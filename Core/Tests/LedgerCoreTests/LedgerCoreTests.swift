@@ -225,8 +225,8 @@ final class FlakyTransport: SyncTransport, @unchecked Sendable {
 final class StubProtocol: URLProtocol {
     nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var body = Data()
-    override class func canInit(with _: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
+    override static func canInit(with _: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for r: URLRequest) -> URLRequest { r }
     override func startLoading() {
         let resp = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)

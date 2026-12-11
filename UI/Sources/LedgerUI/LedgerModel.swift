@@ -86,7 +86,7 @@ public final class LedgerModel {
                 Task { @MainActor in
                     guard let self, generation == self.observationGeneration else { return }
                     self.observing = false
-                    self.readFailed(e, during: "observation")
+                    self.readFailed(e, during: "observing lists")
                 }
             },
                    onChange: { [weak self] s in MainActor.assumeIsolated { self?.load(s); self?.loadError = nil } })
@@ -140,23 +140,23 @@ public final class LedgerModel {
             load(try Self.snapshot(ledger.db))
             loadError = nil
             if !observing { observe() }
-        } catch { readFailed(error, during: "refresh") }
+        } catch { readFailed(error, during: "reading lists") }
     }
 
-    private func readFailed(_ e: Error, during step: String) {
+    private func readFailed(_ e: Error, during step: StaticString) {
         loadError = Self.loadFailedMessage
-        Log.store.error("lists not read (\(step, privacy: .public)): \(Log.kind(e), privacy: .public)")
+        AppLog.store.failed(step, e)
     }
 
     /// Shows a failed write to the person (the alert) and logs its kind with the record's id, never its text.
-    private func writeFailed(_ e: Error, _ action: String, id: String? = nil) {
+    private func writeFailed(_ e: Error, _ action: StaticString, id: String? = nil) {
         error = "\(e)"
-        Log.store.error("\(action, privacy: .public) \(id ?? "-", privacy: .public) failed: \(Log.kind(e), privacy: .public)")
+        AppLog.store.failed(action, id: id, e)
     }
 
     /// Opens or rolls cycles. A failure keeps the cycle we had: the lists still work, the cycle header may lag a day.
     private func rollCycles() {
-        do { currentCycleID = try ledger.rollCycles().id } catch { Log.store.error("cycles not rolled: \(Log.kind(error), privacy: .public)") }
+        do { currentCycleID = try ledger.rollCycles().id } catch { AppLog.store.failed("rolling cycles", error) }
     }
 
     func load(_ s: Snapshot) {
@@ -193,7 +193,7 @@ public final class LedgerModel {
         do { searchHits = Set(try ledger.issues(f).map(\.id)) } catch {
             // A failed search shows no matches; there's nothing to retry but typing again.
             searchHits = []
-            Log.store.error("search failed: \(Log.kind(error), privacy: .public)")
+            AppLog.store.failed("search", error)
         }
     }
 
@@ -458,11 +458,11 @@ public final class LedgerModel {
         do {
             let r = try await ledger.sync(with: transport)
             lastSync = Date(); syncError = nil
-            Log.sync.info("synced: pushed \(r.pushed, privacy: .public), pulled \(r.pulled, privacy: .public)")
+            AppLog.sync.logger.info("synced: pushed \(r.pushed, privacy: .public), pulled \(r.pulled, privacy: .public)")
             rollCycles()
         } catch {
             syncError = Self.describe(error)
-            Log.sync.error("sync failed: \(Log.kind(error), privacy: .public)")
+            AppLog.sync.failed("sync", error)
         }
         syncing = false
     }

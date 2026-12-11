@@ -62,18 +62,26 @@ extension LedgerModel {
     public func handle(_ key: Key) -> Bool {
         if palette || composing || deleting != nil { return false }
         if let kind = picker, let i = selected {
-            let opts = options(kind, for: i)
-            switch key {
-            case .escape: picker = nil
-            case .up, .char("k"): pickerIndex = max(pickerIndex - 1, 0)
-            case .down, .char("j"): pickerIndex = min(pickerIndex + 1, max(opts.count - 1, 0))
-            case .return, .char(" "): if opts.indices.contains(pickerIndex) { choose(opts[pickerIndex]) }
-            case let .char(c):
-                if let o = opts.first(where: { $0.hint == String(c) }) { choose(o) }
-            default: break
-            }
+            handlePicker(key, options(kind, for: i))
             return true
         }
+        return handleList(key)
+    }
+
+    /// An open picker takes every key.
+    private func handlePicker(_ key: Key, _ opts: [PickerOption]) {
+        switch key {
+        case .escape: picker = nil
+        case .up, .char("k"): pickerIndex = max(pickerIndex - 1, 0)
+        case .down, .char("j"): pickerIndex = min(pickerIndex + 1, max(opts.count - 1, 0))
+        case .return, .char(" "): if opts.indices.contains(pickerIndex) { choose(opts[pickerIndex]) }
+        case let .char(c):
+            if let o = opts.first(where: { $0.hint == String(c) }) { choose(o) }
+        default: break
+        }
+    }
+
+    private func handleList(_ key: Key) -> Bool {
         switch key {
         case .char("c"): compose()
         case .char("j"), .down: move(1)

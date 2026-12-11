@@ -1,6 +1,5 @@
 #if os(iOS)
 import LedgerCore
-import os
 import SharedUI
 import SwiftUI
 
@@ -153,7 +152,7 @@ private struct PhoneList: View {
             var f = IssueFilter(); f.text = q
             // A failed search shows no matches and is logged; typing again retries it.
             do { return try model.ledger.issues(f) } catch {
-                Log.store.error("search failed: \(Log.kind(error), privacy: .public)")
+                AppLog.store.failed("search", error)
                 return []
             }
         }

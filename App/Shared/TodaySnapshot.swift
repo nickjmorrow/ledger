@@ -1,5 +1,5 @@
 import Foundation
-import os
+import SharedUI
 
 /// What the home-screen widget shows. The app writes it into the App Group whenever today's issues change; the widget only reads it.
 struct TodaySnapshot: Codable, Equatable {
@@ -14,13 +14,9 @@ struct TodaySnapshot: Codable, Equatable {
 
     /// A failed write leaves the widget showing the last snapshot, so it's logged (its kind only, never the titles).
     func write() {
-        guard let url = Self.url else { return Self.log.error("widget snapshot not written: no App Group container") }
-        do { try JSONEncoder().encode(self).write(to: url, options: .atomic) } catch {
-            Self.log.error("widget snapshot not written: \((error as NSError).domain, privacy: .public) \((error as NSError).code, privacy: .public)")
-        }
+        guard let url = Self.url else { return AppLog.store.logger.error("widget snapshot not written: no App Group container") }
+        do { try JSONEncoder().encode(self).write(to: url, options: .atomic) } catch { AppLog.store.failed("writing widget snapshot", error) }
     }
-
-    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Ledger", category: "store")
 
     /// No file yet (a fresh install) or an unreadable one shows the widget's empty state.
     static func read() -> TodaySnapshot? {
