@@ -134,12 +134,13 @@ extension IssueInput {
         if let description { out["description"] = .text(description) }
         if let status { out["status"] = .text(status.lowercased()) }
         if let priority { out["priority"] = .int(try Self.priority(priority)) }
-        if let due { out["dueDate"] = Self.clears(due) ? .null : .text(due) }
+        if let due { out["dueDate"] = Self.clears(due) ? .null : .text(try Self.day(due)) }
         if let project { out["projectId"] = Self.clears(project) ? .null : .text(try f.project(named: project).id) }
         if let parent {
             if Self.clears(parent) { out["parentId"] = .null } else {
                 let p = try f.issue(parent)
                 if p.id == current?.id { throw LedgerError.invalid("an issue can't be its own parent") }
+                if let current { try Self.refuseLoop(under: p, for: current, f) }
                 out["parentId"] = .text(p.id)
             }
         }
@@ -155,6 +156,27 @@ extension IssueInput {
     }
 
     static func clears(_ s: String) -> Bool { ["none", ""].contains(s.lowercased()) }
+
+    /// A due date in the shape YYYY-MM-DD, refused unless it is a real day (the store checks the shape).
+    static func day(_ s: String) throws -> String {
+        guard s.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return s }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: s), f.string(from: d) == s else { throw LedgerError.invalid("due must be a real date YYYY-MM-DD, got \(s)") }
+        return s
+    }
+
+    /// Refuses a parent that is the issue itself or sits somewhere under it, which would make a loop.
+    static func refuseLoop(under parent: Issue, for issue: Issue, _ f: Ledger) throws {
+        var ancestor: Issue? = parent
+        var seen = Set<String>()
+        while let a = ancestor, seen.insert(a.id).inserted {
+            if a.id == issue.id { throw LedgerError.invalid("\(parent.identifier) is under \(issue.identifier), so it can't be its parent") }
+            ancestor = try a.parentId.map { try f.issue($0) }
+        }
+    }
 
     static func priority(_ s: String) throws -> Int64 {
         let names = ["none": 0, "urgent": 1, "high": 2, "medium": 3, "low": 4]

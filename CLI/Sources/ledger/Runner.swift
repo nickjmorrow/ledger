@@ -24,6 +24,8 @@ enum Output {
 }
 
 /// Parses and runs one invocation; success prints JSON to out, failure prints {"error": ...} to err with code 1.
+/// A refusal of the request itself (bad input, an unknown issue or name) also says `"refused": true`; anything else
+/// (the database failing) doesn't, so a caller can tell the person what to change or report a fault.
 enum Runner {
     static func run(_ args: [String]) async -> RunResult {
         let buffer = OutputBuffer()
@@ -37,7 +39,7 @@ enum Runner {
         } catch {
             let code = LedgerCommand.exitCode(for: error).rawValue
             let message = LedgerCommand.fullMessage(for: error) + "\n"
-            return code == 0 ? RunResult(code: 0, out: message, err: "") : RunResult(code: 1, out: "", err: errorJSON(message))
+            return code == 0 ? RunResult(code: 0, out: message, err: "") : RunResult(code: 1, out: "", err: errorJSON(message, refused: true))
         }
         do {
             if var async = command as? AsyncParsableCommand { try await async.run() } else { try command.run() }
@@ -45,13 +47,15 @@ enum Runner {
         } catch {
             // Asking for help (`ledger --help`, `ledger issue --help`) reaches here as an error that means "success".
             if !(error is LedgerError), LedgerCommand.exitCode(for: error) == .success { return RunResult(code: 0, out: LedgerCommand.fullMessage(for: error) + "\n", err: "") }
-            return RunResult(code: 1, out: "", err: errorJSON("\(error)"))
+            return RunResult(code: 1, out: "", err: errorJSON("\(error)", refused: error is LedgerError))
         }
     }
 
-    private static func errorJSON(_ message: String) -> String {
-        // A one-string dictionary always serializes.
-        let data = (try? JSONSerialization.data(withJSONObject: ["error": message.trimmingCharacters(in: .whitespacesAndNewlines)], options: [.sortedKeys])) ?? Data()
+    private static func errorJSON(_ message: String, refused: Bool) -> String {
+        var body: [String: Any] = ["error": message.trimmingCharacters(in: .whitespacesAndNewlines)]
+        if refused { body["refused"] = true }
+        // A string and a bool always serialize.
+        let data = (try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self) + "\n"
     }
 }

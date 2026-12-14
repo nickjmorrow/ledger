@@ -1,0 +1,33 @@
+#!/bin/sh
+# Everything a change to the web view must pass: format, lint, types, unit tests, then the browser checks against a
+# fresh build. Server tests and browser checks run this checkout's release `ledger` on a throwaway database, so build
+# it first: swift build -c release --product ledger --package-path ../CLI
+# Usage: scripts/check          (all of it)
+#        scripts/check --fast   (format, lint and types only)
+set -e
+cd "$(dirname "$0")/.."
+
+step() { printf '\n==> %s\n' "$1"; }
+
+step "SharedUI web tokens match the apps' SharedUI version"
+want=$(grep -A6 '"identity" : "shared-ui"' ../UI/Package.resolved | sed -n 's/.*"version" : "\(.*\)".*/\1/p')
+have=$(sed -n 's/^shared-ui: //p' src/client/shared-ui/VERSION)
+[ "$want" = "$have" ] || { echo "src/client/shared-ui is $have but the apps use $want: node scripts/sync-shared-ui.ts <shared-ui files at $want>"; exit 1; }
+echo "shared-ui $have"
+
+step "Format and lint (Biome; 'pnpm fix' fixes what it safely can)"
+pnpm exec biome check .
+
+step "Types"
+pnpm exec tsc --noEmit
+
+[ "${1:-}" = "--fast" ] && { printf '\nFormat, lint and types passed.\n'; exit 0; }
+
+step "Server tests"
+pnpm exec vitest run
+
+step "Browser checks (Playwright, against a fresh build; sign-in with Chromium's fake passkey device)"
+pnpm exec vite build --logLevel warn
+pnpm exec playwright test
+
+printf '\nAll web checks passed.\n'

@@ -1,0 +1,33 @@
+/* SharedUI 0.12.0, Ledger theme. Copied by scripts/sync-shared-ui.ts from docs/reference/ledger.html; do not edit. */
+:root {
+  --font-title: ui-serif, 'New York', Georgia, serif;
+  --font-figure: ui-monospace, 'SF Mono', Menlo, monospace;
+  color-scheme: dark;
+  --color-background: #141210;
+  --color-bar: #0F0D0B;
+  --color-card: #1C1A17;
+  --color-field: #221F1B;
+  --color-raised: #2A2621;
+  --color-line: #38322A;
+  --color-text: #EDE5D4;
+  --color-dim: #B7AD9A;
+  --color-faint: #8C8371;
+  --color-accent: #C9A55A;
+  --color-accent-bright: #D6BF72;
+  --color-on-accent: #0F0D0B;
+  --color-done: #8FB68A;
+  --color-danger: #D47C68;
+  --color-warning: #D39A5E;
+  --color-info: #90A8CA;
+  --color-record: #D6BF72;
+  --extra-bone: #E8DCC0;
+  --extra-brass: #C9A85C;
+  --extra-plate-ink: #0F2321;
+  --extra-plate-muted: #8D8A80;
+  --extra-sage: #6AA89A;
+  --card-border: inset 0 0 0 1px var(--color-line);
+  --card-shadow: 0 1px 2px color-mix(in srgb, #EDE5D4 4%, transparent);
+  --band: color-mix(in srgb, #38322A 45%, transparent);
+  --color-on-done: #0F0D0B;
+  --color-on-danger: #0F0D0B;
+}

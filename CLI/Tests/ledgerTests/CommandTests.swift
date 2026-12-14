@@ -110,6 +110,7 @@ private func run(_ args: String..., db: String, device: String = "dev1") async -
             (["issue", "create", "--title", "x", "--status", "blocked"], "status must be one of"),
             (["issue", "create", "--title", "x", "--priority", "5"], "priority must be"),
             (["issue", "create", "--title", "x", "--due", "tomorrow"], "dueDate must look like"),
+            (["issue", "create", "--title", "x", "--due", "2026-02-30"], "due must be a real date"),
             (["issue", "create", "--title", "x", "--recur", "yearly:1"], "recur must look like"),
             (["issue", "create", "--json", "not json"], "--json must be an object"),
             (["issue", "create", "--json", "{\"title\":\"x\",\"colour\":1}"], "unknown field colour"),
@@ -124,12 +125,18 @@ private func run(_ args: String..., db: String, device: String = "dev1") async -
             let r = await Runner.run(args + ["--db", db, "--device", "d"])
             #expect(r.code == 1 && r.out.isEmpty, Comment(rawValue: "\(args)"))
             #expect(try json(r.err)["error"] is String)
+            #expect(try json(r.err)["refused"] as? Bool == true, Comment(rawValue: "\(args)"))
             #expect(r.err.contains(expected), Comment(rawValue: "\(args): \(r.err)"))
         }
         let ledger = try open(db, device: "d")
         let i = try ledger.createIssue(title: "x")
         #expect(await run("issue", "edit", i.id, db: db).err.contains("nothing to change"))
         #expect(await run("issue", "edit", i.id, "--parent", i.id, db: db).err.contains("own parent"))
+        let child = try ledger.createIssue(title: "child")
+        let grandchild = try ledger.createIssue(title: "grandchild")
+        #expect(await run("issue", "edit", child.id, "--parent", i.id, db: db).code == 0)
+        #expect(await run("issue", "edit", grandchild.id, "--parent", child.id, db: db).code == 0)
+        #expect(await run("issue", "edit", i.id, "--parent", grandchild.id, db: db).err.contains("can't be its parent"))
     }
 
     @Test func labelProjectViewCrud() async throws {
