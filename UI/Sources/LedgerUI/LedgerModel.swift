@@ -187,8 +187,12 @@ public final class LedgerModel {
     }
 
     /// Opens or rolls cycles. A failure keeps the cycle we had: the lists still work, the cycle header may lag a day.
-    private func rollCycles() {
-        do { currentCycleID = try ledger.rollCycles().id } catch { AppLog.store.failed("rolling cycles", error) }
+    /// A synced model moves unfinished work only after a pull (`pulled`), so a device that was closed a while can't push
+    /// its old copy of an issue over a newer edit from elsewhere; until then it only opens the cycles.
+    private func rollCycles(pulled: Bool = false) {
+        do {
+            currentCycleID = try (transport == nil || pulled ? ledger.rollCycles() : ledger.openCycles()).id
+        } catch { AppLog.store.failed("rolling cycles", error) }
     }
 
     func load(_ s: Snapshot) {
@@ -491,7 +495,7 @@ public final class LedgerModel {
             let r = try await ledger.sync(with: transport)
             lastSync = Date(); syncError = nil
             AppLog.sync.logger.info("synced: pushed \(r.pushed, privacy: .public), pulled \(r.pulled, privacy: .public)")
-            rollCycles()
+            rollCycles(pulled: true)
         } catch {
             syncError = Self.describe(error)
             AppLog.sync.failed("sync", error)

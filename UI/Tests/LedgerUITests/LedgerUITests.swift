@@ -334,6 +334,29 @@ struct FailingTransport: SyncTransport {
         #expect(m.issue(i.id)?.number != nil)
     }
 
+    /// A device closed since an earlier cycle must pull before moving its unfinished issues on: the move stamps the whole row,
+    /// so moving first would push its old title over the newer one another device saved meanwhile.
+    @Test func pullsBeforeMovingUnfinishedWorkIntoTheNewCycle() async throws {
+        let tick = Tick()
+        let hub = SyncHub(ledger: try makeLedger("hub", tick: tick))
+        let device = try makeLedger("closed", tick: tick)
+        let ended = try device.rollCycles(today: "2026-11-02").id
+        let i = try device.createIssue(title: "Old title", ["cycleId": .text(ended), "status": .text("todo")])
+        _ = try await device.sync(with: DirectTransport(hub: hub))
+        try hub.ledger.edit(i.id, ["title": .text("New title")])
+
+        let m = LedgerModel(ledger: device, transport: DirectTransport(hub: hub), defaults: UserDefaults(suiteName: UUID().uuidString)!,
+                            syncDelay: .seconds(60))
+        await m.syncNow() // pulls the new title, then moves the issue
+        await m.syncNow() // sends the move
+
+        let onHub = try hub.ledger.issue(i.id)
+        #expect(onHub.title == "New title")
+        #expect(onHub.cycleId == m.currentCycleID)
+        #expect(m.issue(i.id)?.title == "New title")
+        #expect(m.currentCycleID != ended)
+    }
+
     @Test func syncFailureIsReportedAndRecovers() async throws {
         let m = try model(FailingTransport())
         await m.syncNow()

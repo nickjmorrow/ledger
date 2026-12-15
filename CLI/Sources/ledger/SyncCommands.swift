@@ -50,8 +50,14 @@ struct SyncCommand: AsyncParsableCommand {
             throw LedgerError.invalid("sync isn't set up here: run ledger sync-setup --url <hub url> --token <token>")
         }
         let ledger = try global.open()
+        let transport = config.transport()
+        // Pull before moving unfinished work into the new cycle (see Ledger.openCycles), then send the moves.
+        var report = try await ledger.sync(with: transport)
         try ledger.rollCycles()
-        try Output.json(try await ledger.sync(with: config.transport()))
+        let moves = try await ledger.sync(with: transport)
+        report.pushed += moves.pushed
+        report.pulled += moves.pulled
+        try Output.json(report)
     }
 }
 
